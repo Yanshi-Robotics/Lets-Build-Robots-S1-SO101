@@ -41,3 +41,7 @@ pick-place）加一个只训了约 119 步的检查点验过跑得通：2 个回
 ⚠️ 那次的 horizon 曲线不单调（h=0 的 26.3 → h=50 的 15.7 → h=99 的 37.1），
 因为欠训练的模型基本在输出平均轨迹——**那个形状是伪迹，不能拿去讲课**，
 「分块越往后越难」要等真训练出来的模型再看。
+
+## Adapt an existing ACT to a new camera setup
+
+The [camera adaptation procedure](finetune/README.md) starts from an existing policy and a separate set of new-environment demonstrations. It provides experiment preparation, augmentation preview, fresh supervised fine-tuning with source processor statistics, and held-out action-error evaluation. Robot trials remain separate; no transfer success is claimed by the software checks.

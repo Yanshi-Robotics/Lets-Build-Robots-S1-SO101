@@ -1,0 +1,15 @@
+episode_index,split,lighting,layout_id
+0,train,A,train-A1
+1,train,A,train-A2
+2,train,A,train-A3
+3,train,A,train-A4
+4,train,A,train-A5
+5,train,B,train-B1
+6,train,B,train-B2
+7,train,B,train-B3
+8,train,B,train-B4
+9,train,B,train-B5
+10,dev,A,dev-A1
+11,dev,A,dev-A2
+12,dev,B,dev-B1
+13,dev,B,dev-B2

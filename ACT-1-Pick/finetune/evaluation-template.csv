@@ -1,0 +1,1 @@
+model,checkpoint_sha256,data_version,lighting,layout_id,order,grasp_ok,inside_box,released,policy_returned_rest,collision,intervention,timeout,duration_s,stop_confirmed,failure_stage,video
