@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this codebase, training notebooks, or SO-101 System 2/1/0 safe-rollout harness in your research or course, please cite it as below."
+title: "Let's Build Robots — Season 1: SO-101 Open-Source Robotics, ACT, VLA & System 0 Safe Rollout"
+version: "0.2.0"
+date-released: "2026-11-28"
+license: "Apache-2.0"
+repository-code: "https://github.com/Yanshi-Robotics/Lets-Build-Robots-S1-SO101"
+url: "https://www.yanshirobotics.com/learn/lets-build-robots/season-1"
+authors:
+  - family-names: "Liu"
+    given-names: "Jeff"
+    alias: "jeffliulab"
+    affiliation: "Yanshi Robotics"
+  - name: "Antigravity (Google DeepMind)"
+    affiliation: "Google DeepMind"
+keywords:
+  - robotics
+  - lerobot
+  - so101
+  - vla
+  - smolvla
+  - pi05
+  - groot
+  - imitation-learning
+  - system0-safe-retract

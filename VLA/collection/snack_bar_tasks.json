@@ -1,0 +1,27 @@
+[
+  {
+    "id": "mahua",
+    "instruction": "把小麻花放进盒子里。",
+    "speech_aliases": [
+      "小麻花",
+      "麻花"
+    ]
+  },
+  {
+    "id": "pumpkin-seed-crisp",
+    "instruction": "把南瓜仁酥放进盒子里。",
+    "speech_aliases": [
+      "南瓜仁酥",
+      "南瓜酥"
+    ]
+  },
+  {
+    "id": "macadamia-crisp",
+    "instruction": "把夏威夷果仁酥放进盒子里。",
+    "speech_aliases": [
+      "夏威夷果仁酥",
+      "夏威夷果仁酥酥脆",
+      "夏威夷果"
+    ]
+  }
+]

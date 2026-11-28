@@ -1,0 +1,21 @@
+{
+  "baseline": "./checkpoints/C0/pretrained_model",
+  "candidates": [
+    {
+      "name": "C1-step-1000",
+      "path": "./outputs/smolvla-c1/checkpoints/001000/pretrained_model",
+      "step": 1000
+    }
+  ],
+  "stride": 10,
+  "datasets": {
+    "old": {
+      "root": "./data/recovery-export/old/dev",
+      "repo_id": "your-account/old-raw_dev"
+    },
+    "new": {
+      "root": "./data/recovery-export/new/dev",
+      "repo_id": "your-account/new-raw_dev"
+    }
+  }
+}

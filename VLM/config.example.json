@@ -1,0 +1,33 @@
+{
+  "controller": "codex_session",
+  "model_label": "GPT-6 Astra-high",
+  "model_label_source": "user_reported",
+  "model_dir": "../models/so101",
+  "evidence_root": "../records/vlm",
+  "report_root": "../reports/vlm",
+  "runtime_root": "../temp/vlm",
+  "offline_state_deg": {"shoulder_pan": 0, "shoulder_lift": -30, "elbow_flex": 60, "wrist_flex": -30, "wrist_roll": 0, "gripper": 30},
+  "fixture_images": {},
+  "limits": {
+    "workspace_min_m": [-0.4, -0.4, -0.1], "workspace_max_m": [0.45, 0.4, 0.5],
+    "pitch_deg": [-150, 150], "roll_deg": [-150, 150],
+    "max_translation_m": 0.03, "max_rotation_deg": 15, "max_gripper_change_pct": 25,
+    "joint_speed_rad_s": 0.3, "gripper_speed_pct_s": 40, "gripper_tolerance_pct": 0.5,
+    "joint_lead_deg": 3, "gripper_lead_pct": 10, "max_joint_step_deg": 25,
+    "position_tolerance_m": 0.001, "orientation_tolerance_deg": 0.5,
+    "tracking_tolerance_deg": 5, "tracking_timeout_s": 0.5, "state_drift_deg": 0.5,
+    "collision_sample_deg": 0.5, "collision_margin_m": 0.001,
+    "observation_age_s": 60, "frame_age_s": 1, "move_timeout_s": 10,
+    "settle_s": 0.15, "control_hz": 30
+  },
+  "obstacles": [],
+  "live": null,
+  "exploration_episodes": 3,
+  "episode_seconds": 1200,
+  "episode_moves": 60,
+  "evaluation_starts": ["P1", "P2", "P3", "P4", "P5"],
+  "repeats_per_start": 2,
+  "success_hold_seconds": 3,
+  "video_segment_s": 10,
+  "minimum_free_bytes": 1073741824
+}

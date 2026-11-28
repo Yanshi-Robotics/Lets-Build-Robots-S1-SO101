@@ -55,3 +55,17 @@ autoDL/.env*
 autoDL/.secrets/
 autoDL/*.token
 autoDL/token
+
+# Machine-specific EP17 recording configs contain local USB identities.
+configs/ep17-observable-*/
+configs/ep17-handover-v*/
+configs/handover-v*-reviewed*.json
+
+# Native CLI transcripts and field receipts include local device identities.
+records/
+/ep17-*.log-*
+/ep17-*.log
+
+# Local workbench camera profiles and scratch outputs.
+cameras.*.json
+temp/

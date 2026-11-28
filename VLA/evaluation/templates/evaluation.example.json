@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "protocol": "common48",
+  "max_duration_s": null,
+  "scene_protocol": "",
+  "models": [
+    {"name": "SmolVLA", "checkpoint": "", "execution_config": ""},
+    {"name": "pi05", "checkpoint": "", "execution_config": ""},
+    {"name": "GR00T-N1.7", "checkpoint": "", "execution_config": ""}
+  ]
+}

@@ -1,0 +1,178 @@
+{
+  "provenance": {
+    "robot": "MuJoCo Menagerie pinned vendor manifest; TCP from repository URDF",
+    "appearance": "SP-01 recording-example.mkv and top/wrist_20261015.png",
+    "dimensions": "simulation assumptions estimated from images, not measured",
+    "material": "rigid thin snack approximation; assumed mass and friction, not identified",
+    "camera": "approximate framing; simulator intrinsic/extrinsic calibration disclosed",
+    "contact_solver": "2026-10-19 contact-v2: MuJoCo friction-only NoSlip postprocessor, 2 iterations, Newton tolerance 1e-10 and cap 100. Based on https://mujoco.readthedocs.io/en/stable/modeling.html#preventing-slip . Baseline same-scene 240 s holds failed; v2 held and released under gravity. No friction, mass, actuator, geometry or attachment changes. Engineering correction, not learned policy."
+  },
+  "timestep_s": 0.002,
+  "physics_publish_hz": 100,
+  "maximum_lag_s": 1.0,
+  "startup_timeout_s": 30,
+  "render_fps": 2,
+  "image_size": [
+    640,
+    480
+  ],
+  "record_segment_s": 20,
+  "penetration_limit_m": 0.004,
+  "lift_height_m": 0.02,
+  "clearance_m": 0.025,
+  "contact_settle_s": 0.4,
+  "contact_speed_rad_s": 0.02,
+  "table": {
+    "center": [
+      0.15,
+      0,
+      -0.025
+    ],
+    "size": [
+      0.8,
+      0.65,
+      0.05
+    ],
+    "friction": [
+      0.7,
+      0.005,
+      0.0001
+    ]
+  },
+  "basket": {
+    "center": [
+      0.19,
+      0.145
+    ],
+    "inner_size": [
+      0.14,
+      0.1
+    ],
+    "height": 0.065,
+    "wall": 0.005,
+    "bottom": 0.006,
+    "friction": [
+      0.7,
+      0.005,
+      0.0001
+    ]
+  },
+  "snack": {
+    "size": [
+      0.075,
+      0.045,
+      0.014
+    ],
+    "mass_kg": 0.02,
+    "friction": [
+      0.7,
+      0.005,
+      0.0001
+    ]
+  },
+  "starts": {
+    "fixed": [
+      0.24,
+      -0.075,
+      0
+    ],
+    "P1": [
+      0.23,
+      -0.075,
+      0
+    ],
+    "P2": [
+      0.25,
+      -0.075,
+      0
+    ],
+    "P3": [
+      0.24,
+      -0.055,
+      0
+    ],
+    "P4": [
+      0.24,
+      -0.095,
+      0
+    ],
+    "P5": [
+      0.235,
+      -0.065,
+      0.15
+    ]
+  },
+  "initial_start": "fixed",
+  "initial_seed": 0,
+  "cameras": {
+    "top": {
+      "pos": [
+        0.2,
+        -0.02,
+        0.7
+      ],
+      "lookat": [
+        0.2,
+        0.015,
+        0
+      ],
+      "fovy": 48
+    },
+    "side": {
+      "pos": [
+        0.6,
+        -0.65,
+        0.42
+      ],
+      "lookat": [
+        0.18,
+        0,
+        0.08
+      ],
+      "fovy": 48
+    },
+    "wrist": {
+      "pos": [
+        0.025,
+        -0.055,
+        -0.035
+      ],
+      "lookat": [
+        0,
+        0,
+        -0.14
+      ],
+      "fovy": 75
+    }
+  },
+  "light": {
+    "pos": [
+      0.1,
+      -0.3,
+      1.0
+    ],
+    "diffuse": [
+      0.8,
+      0.8,
+      0.8
+    ]
+  },
+  "fk_position_tolerance_m": 0.0001,
+  "fk_orientation_tolerance_rad": 0.001,
+  "contact_solref": [
+    0.004,
+    1
+  ],
+  "containment_tolerance_m": 0.001,
+  "maximum_frame_interval_s": 3,
+  "renderer": {
+    "mesa_vendor_file": "/usr/share/glvnd/egl_vendor.d/50_mesa.json",
+    "software_threads": 2
+  },
+  "contact_solver": {
+    "iterations": 100,
+    "tolerance": 1e-10,
+    "noslip_iterations": 2,
+    "noslip_tolerance": 1e-06
+  }
+}

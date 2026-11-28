@@ -1,50 +1,61 @@
 # 一起手搓机器人 · 第一季 · SO-101
 
+[![CI](https://github.com/Yanshi-Robotics/Lets-Build-Robots-S1-SO101/actions/workflows/vla-and-oss-ci.yml/badge.svg)](https://github.com/Yanshi-Robotics/Lets-Build-Robots-S1-SO101/actions/workflows/vla-and-oss-ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-2ea44f?style=flat-square)](../../../LICENSE)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776ab?style=flat-square)
 ![LeRobot 0.6.1](https://img.shields.io/badge/LeRobot-0.6.1-ffcc4d?style=flat-square)
-![License: all rights reserved](https://img.shields.io/badge/License-All_rights_reserved-555?style=flat-square)
+[![HF SmolVLA v1](https://img.shields.io/badge/HF_Model-SmolVLA_Sorting_v1-ff9d00?style=flat-square)](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v1)
 
 <a href="../../../README.md"><img src="https://img.shields.io/badge/Language-English-2f81f7?style=flat-square" alt="English"></a>
 <a href="README.md"><img src="https://img.shields.io/badge/%E8%AF%AD%E8%A8%80-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-e67e22?style=flat-square" alt="简体中文"></a>
 
-《一起手搓机器人》第一季的课程程序。这一季是一套视频课，从零搭起并训练 LeRobot SO-101 机械臂。
-
-正式版本：[v0.1.2](../../../CHANGELOG.md)，包含 Linux 遥操退出管理与独立手动卸力。
+《一起手搓机器人》第一季（LeRobot SO-101）统一开源主仓：涵盖装机、遥操、运动学、ACT、VLA 训练笔记本与 System 2/1/0 零掉臂安全部署框架。当前版本：[v0.2.0](../../../CHANGELOG.md)。
 
 ---
 
 ## 概览
 
-第一季从打印、组装两只 SO-101 机械臂开始，到训练出一个按颜色分拣物品、再把东西递给人的策略为止。[偃师造物学习中心](https://www.yanshirobotics.com/learn/lets-build-robots/season-1)里每一课的下载按钮旁边，都印着那个文件在这个仓库里的路径。克隆一次，课程点到的每个文件都在它说的位置上。
+第一季从打印组装两只 SO-101 机械臂起步，一路推进到 ACT 模仿学习与语言条件 VLA 三品零食分拣（`SmolVLA`、`π₀.₅`、`GR00T N1.7`）。[偃师造物学习中心](https://www.yanshirobotics.com/learn/lets-build-robots/season-1)课程代码统一收敛在本主仓内；面向具体场景的独立应用（如 `alice-sorting-factory` 与后续服务交付应用）各自作为独立仓库维护。
 
-项目由 [Jeff Liu](https://github.com/jeffliulab) 维护，[Claude Code](https://github.com/claude) 和 [OpenAI Codex](https://github.com/codex) 参与代码与文档开发。本次[遥操退出修复](../../../docs/teleop-shutdown.md)由 Codex 协助完成，实机验证由 Jeff 执行。
+本项目由 [Jeff Liu](https://github.com/jeffliulab) 主导维护，并与 **Antigravity (Google DeepMind)** 深度协作完成（数据诊断、反事实语言验证、Colab 串行基准与 System 2/1/0 零掉臂回位架构），同时包含 [Claude Code](https://github.com/claude) 与 [OpenAI Codex](https://github.com/codex) 的代码与文档贡献。全部 SO-101 真机实测均由 Jeff 亲手执行。
 
 ---
 
-## 仓库里有什么
+## 公开模型与 Colab 笔记本
 
-- **`Bringup/`**：`so101_bus_check.py` 读一条总线上的六台电机；`so101_calibrate.py` 记录每个关节的中位和活动范围。第 6 课用。`so101_release_torque.py` 在某台电机带着错误状态位回包时也会继续尝试其余电机，并逐台读回。`so101_run.py` 是旧包装器；需要按停止原因区分卸力策略时，使用 Teleop 中的新入口。
-- **`Cameras/`**：`so101_camera_check.py` 列出能出图的摄像头、给出各自该用的稳定路径，再把它们实时显示在一个本地网页上，认出哪台装在哪、把画面转正、存进 `cameras.json`；`check` 会先测出两台相机单开与同开的速率。`so101_policy_view.py` 接着把同样的实时画面按 ACT、π₀、π₀.₅、SmolVLA 各自的预处理显示出来。第 11 课用。Linux 能读到设备列表、给出每台相机的稳定路径；macOS 与 Windows 没有这个列表，`list` 改成逐个试相机序号（`--max-index` 决定试到几号），认哪台是哪台靠看画面。
-- **`Cartesian/`**：机械臂的笛卡尔控制，一个页面 <http://127.0.0.1:4602>。`cartesian_control.py` 显示机械臂，同一时间只让一种来源控制它：拖一个球（每个关节上还有一个可转的环）、配好对的手柄、或示教臂；加 `--model-only` 用模拟臂打开同一个页面。手柄第一次插上时在同一个页面里配对；页面上的 **Follower** 开关可以改为控制模拟臂而不是真臂。`fetch_model.py` 下载机械臂模型。其余文件是控制循环的各段（感知、目标、比较、求解、规划、执行），`Cartesian/README.md` 里有说明。第 8 课用。要在仓库根目录运行，它们按文件夹互相导入。
-- **`Teleop/`**：`so101_teleop_log.py` 打印两只臂的保护与校准寄存器、把两只臂对着读，并给 `lerobot-record` 录下的数据打分。`so101_shutdown_debug.py` 管理官方遥操循环、记录退出过程，并提供独立手动卸力。第 7 课用。
-- **`autoDL/`**：[ACT 云端训练脚手架](../../../autoDL/docs/zh/README.md)，集中管理本地凭据、实验配置、结果下载和资源关停。
-- **`tests/`**：离线测试，用假硬件跑 Bringup、Teleop、Cameras 的程序；Cartesian 测试在 `Cartesian/test_cartesian.py`。
-- **`Teleop/logs/`**（不进 git）：保存寄存器日志和录制数据，新入口的每次运行另存于 `shutdown-debug/` 下。日志含本机路径、设备身份和校准数据，分享前先检查。
+首个公开纯推理 VLA 权重已以 `Apache-2.0` 发布于 [yanshi-robotics/so101-smolvla-snack-sorting-v1](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v1)（`v1.0.0-best-step-015000`，`864.75 MiB`，零优化器状态）。18 条留出 `sort_dev` 离线评估实测联合 MAE `2.413°`、反事实语言 L1 `17.650°`（`PASS >= 3.0°`）；SO-101 真机实测已通过三品英文指令分拣定性验收。
 
-课程正文印着这些路径，所以这里的文件不会移动或改名。以后的任务各占一个新文件夹，例如 `ACT-1-Pick`。
+纯推理部署请使用官方 `lerobot-rollout`（切勿用 `lerobot-record` 代替纯策略推理），或结合本仓单句柄零掉臂 [System 2/1/0 安全回位框架](../../../VLA/rollout/README.md)：
+
+```bash
+lerobot-rollout --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=so101_follower --policy.path=yanshi-robotics/so101-smolvla-snack-sorting-v1 --policy.device=cuda --task="Put the brown macadamia snack into the left box." --duration_s=25
+```
+
+SmolVLA、π₀.₅、GR00T N1.7 与三模型 A100 串行基准四套 Colab 笔记本见 [notebooks/README.md](../../../notebooks/README.md)（含一键 Open in Colab 徽章）。
+
+---
+
+## 仓库内容
+
+- **装配与基础控制**：`Bringup/`、`Teleop/`（Linux 安全卸力监督）、`Cartesian/`（`placo` 运动学）与 `Cameras/`。
+- **ACT 模仿学习**：`ACT-1-Pick/`（训练、原始精度曲线、新机位微调）与 [autoDL](../../../autoDL/docs/zh/README.md)。
+- **VLA 与安全部署**：[VLA/](../../../VLA/README.md)（`collection/`、`training/`、`evaluation/`、`adapters/`、`recovery/` 与 [rollout/](../../../VLA/rollout/README.md) 单句柄 System 0 零掉臂回位）、[notebooks/](../../../notebooks/README.md) 与 `VLM/`。
+- **索引与开源治理**：[docs/course-map.md](../../../docs/course-map.md)、[CONTRIBUTING.md](../../../CONTRIBUTING.md)、[SECURITY.md](../../../SECURITY.md) 与 [CITATION.cff](../../../CITATION.cff)。
+
+已发布课程路径保持稳定；本机校准（`calibration/`）、`cameras.json`、URDF 资产（`models/`）、原始数据与 `.venv/` 均不进入 Git。
 
 ---
 
 ## 安装
 
-Python 3.12 和 LeRobot 0.6.1，装在仓库根目录的虚拟环境里。命令顺序和第 3、7、8 课一样。建环境和激活环境是唯一按系统不同的一步：
+在仓库根目录创建 Python 3.12 虚拟环境并安装 LeRobot 0.6.1：
 
 | 系统 | 建环境 | 激活 |
 |---|---|---|
 | Linux、macOS | `python3.12 -m venv .venv` | `source .venv/bin/activate` |
 | Windows 11 | `py -3.12 -m venv .venv` | `.\.venv\Scripts\Activate.ps1` |
 
-之后三个系统完全一样。每条命令都写成一行是有意的：PowerShell 续行用的是反引号而不是反斜杠，而反引号后面跟一个空格就会静默失效，所以这个仓库的长命令一律不折行。
+为兼容 PowerShell，以下每条命令保持单行不折行：
 
 ```bash
 python -m pip install --upgrade pip
@@ -54,70 +65,44 @@ python -m pip install "lerobot[core_scripts,feetech]==0.6.1"
 python -m pip check
 ```
 
-第 9 课要读手柄。Linux 用内核自带的 joystick 接口，不用另外装东西；macOS 与 Windows 通过 pygame 读，LeRobot 把它作为一个可选项发布，所以在那两个系统上补一条：
+macOS / Windows 第 9 课补装 `python -m pip install "lerobot[gamepad,feetech]==0.6.1"`；VLA 推理或训练补装 `python -m pip install "lerobot[smolvla,feetech]==0.6.1"`（或见 `requirements/`）。
 
-```bash
-python -m pip install "lerobot[gamepad,feetech]==0.6.1"
-```
-
-课程正文把激活这一步写成 `<ACTIVATE_ENV>`，两种环境管理器都能用。conda 用 `conda create -n lerobot-s1 python=3.12` 建环境、`conda activate lerobot-s1` 激活，再跑同样几条 `pip install`。conda 没有在本课程实机验证过，真正要紧的是上面那些锁定版本。
-
-GitHub Actions 在每次推送后都把上面这套安装步骤和测试在 Ubuntu 24.04、macOS 与 Windows 11 上各跑一遍，每个系统用它自己的终端，所以三条路是验过的、不是推出来的；另有一个作业专门核对第 8 课那几个包是否仍然只发布本节说的那几种安装文件。`pip check` 输出 `No broken requirements found.` 就装好了。本课程在 Ubuntu 24.04 上实机验证过；macOS 与 Windows 的命令按上游文档和这些包实际发布的安装文件写，没有实机验证过。开始之前有两件与系统有关的事要知道：
-
-- 第 8 课在 Windows 上装不了。它的求解器 `placo` 和它依赖的五个 `cmeel-*` 包只发布 Linux 与 macOS 的安装文件，任何版本都没有 Windows 的。那一课用 WSL 2 或云主机，或者跳过——这一季后面没有任何内容依赖它。macOS 可以，Intel 和 Apple Silicon 都行。
-- Linux 上默认的 torch 带 CUDA，整个环境约 6.6 GB。Windows 上 `pip` 即使在装了 NVIDIA 显卡的机器上也会装成只有 CPU 的 torch（[lerobot#4093](https://github.com/huggingface/lerobot/issues/4093)），所以跑一下 `python -c "import torch; print(torch.cuda.is_available())"`，打印 `False` 就从 PyTorch 官方索引重装一次 torch。
-
-机械臂模型下载一次即可，来自 TheRobotStudio 的锁定版本：
+两条平台说明：第 8 课 `placo` 仅提供 Linux/macOS wheel（无 Windows 版）；Windows 若 `torch.cuda.is_available()` 为 `False` 请改从 PyTorch CUDA 索引重装（[lerobot#4093](https://github.com/huggingface/lerobot/issues/4093)）。首次使用下载固定版本机械臂模型：
 
 ```bash
 python Cartesian/fetch_model.py --model-dir models/so101
 ```
 
-末行显示 `models/so101: 15 files present` 即完成。显示 `download failed` 就检查网络再跑一次，已下载的文件会保留。
-
 ---
 
-## 运行程序
+## 运行与测试
 
-所有命令都在仓库根目录执行。课程里 `models/so101`、`calibration/follower` 这类相对路径，只有在这里才成立。先激活环境——Linux 与 macOS 是 `source .venv/bin/activate`，Windows 11 是 `.\.venv\Scripts\Activate.ps1`——然后：
+激活 `.venv` 后在仓库根目录运行：
 
 ```bash
 python Cartesian/cartesian_control.py --model-dir models/so101 --model-only
+python tests/test_bringup.py
+python Cartesian/test_cartesian.py --model-dir models/so101
+python -m unittest VLA/rollout/test_safe_episode_runner.py -v
+python -m VLA.rollout.safe_episode_runner --mock --contract VLA/rollout/sorting_policy_contract.example.json
 ```
 
-这条命令用模拟臂打开控制页面，拖绿球，臂就跟着走；它不碰硬件。`Bringup/`、`Teleop/` 里的程序，以及带 `--port` 的 `Cartesian/` 程序会打开串口，上电与安全步骤写在第 6、7、8 课里，这里不重复。
-
-改过程序，提交前先跑测试：
-
-```bash
-python tests/test_bringup.py                                 # Bringup、Teleop、Cameras；只用假硬件，末行是 OK
-python Cartesian/test_cartesian.py --model-dir models/so101  # Cartesian 程序对着真实模型跑，末行是 OK
-```
-
-两条都不打开串口。
-
-有几个路径被 git 忽略。`.venv/` 太大，也只对这一台机器有效；`calibration/` 记的是某一只机械臂的中位和活动范围，换一只就不对；`models/` 由上面的 `fetch_model.py` 命令下载；`cameras.json` 与 `Cartesian/gamepad_map.json` 记的是这一张工作台上的相机和这一只手柄。
+上述测试均不打开串口。GitHub Actions 每次推送均覆盖三系统安装、VLA/System 0 逻辑、Colab 笔记本语法与零泄漏体检；真机安全与效果仍须在 Linux 实机独立验证。
 
 ---
 
-## 退出遥操
+## 退出遥操与安全回位
 
-Linux 上直接使用 `Teleop/so101_shutdown_debug.py` 管理遥操。启动和退出前都要支撑好两只机械臂，防止关闭力矩后掉落。依赖版本、完整启动命令和恢复步骤见 [Teleoperation shutdown](../../../docs/teleop-shutdown.md)。
-
-按一次 Ctrl+C，等待出现 `Evidence saved:`。管理程序将停止请求转发给自己启动的子进程组，确认整个组退出、两个串口空闲后，再逐电机卸力。遥操循环正常结束也会请求卸力。启动或运行故障保留当时的力矩状态和错误退出码，因此可能留下部分关节启用、部分关节关闭的状态。
-
-控制程序退出后，如需手动恢复，将 `RUN_DIR` 设为保存的运行目录，再执行：
+Linux 遥操请使用 `Teleop/so101_shutdown_debug.py`（[退出说明](../../../docs/teleop-shutdown.md)），启停与卸力前务必用手托住机械臂；按一次 Ctrl+C 等待 `Evidence saved:`。手动卸力恢复：
 
 ```bash
 python Teleop/so101_shutdown_debug.py release --from-run "$RUN_DIR"
 ```
 
-保持电机电源接通，轻轻检查已支撑的机械臂是否实际卸力。寄存器关闭不能代替机械检查。若仍然僵硬，先支撑机械臂，再切断电机电源，不要强行扳动。
-
-旧入口 `Bringup/so101_run.py` 的故障处理策略不同，不属于这次验证的入口。录制、Cartesian 控制和其他操作系统需要分别验证退出行为。
+VLA 部署途中切忌直接调用 `SOFollower.disconnect()`（会关闭舵机力矩导致掉臂），应通过单句柄 System 0 安全回位控制器（`VLA/rollout/system0_retract.py`）以 0 ms 失力窗口无扰接管并三步归位至 Rest。
 
 ---
 
 ## 许可
 
-课程程序保留所有权利。LeRobot 采用 Apache-2.0（[huggingface/lerobot](https://github.com/huggingface/lerobot)）；SO-101 模型同样采用 Apache-2.0（[TheRobotStudio/SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100)）。
+本项目以 [Apache License 2.0](../../../LICENSE) 开源。上游依赖 [huggingface/lerobot](https://github.com/huggingface/lerobot) 与 [TheRobotStudio/SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100) 同样采用 Apache-2.0。

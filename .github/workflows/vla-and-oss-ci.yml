@@ -1,0 +1,100 @@
+# Pure-CPU CI for VLA System 2/1/0 safe rollout, Colab notebooks, and OSS hygiene.
+# Follows upstream LeRobot / zizmor pedantic security conventions:
+# full commit SHA pinning, empty default permissions, persist-credentials: false.
+name: VLA, notebooks and OSS hygiene
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vla-and-oss-checks:
+    name: System 0/1/2 rollout, notebooks and leak scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+
+      - name: System 2/1/0 zero-drop retract unit tests and mock CLI
+        run: |
+          python -m unittest VLA/rollout/test_safe_episode_runner.py -v
+          python -m VLA.rollout.safe_episode_runner --mock --contract VLA/rollout/sorting_policy_contract.example.json
+
+      - name: VLA recovery, AutoDL and README offline checks
+        run: |
+          python -m unittest VLA/recovery/test_recovery.py -v
+          python -m unittest discover -s tests -p test_autodl_act.py -v
+          python docs/check_readme.py
+
+      - name: Validate Colab notebook JSON and Python cell syntax
+        run: |
+          python - <<'EOF'
+          import ast, json, pathlib, sys
+          nb_dir = pathlib.Path("notebooks")
+          notebooks = sorted(nb_dir.glob("*.ipynb"))
+          assert len(notebooks) >= 4, f"Expected >=4 notebooks, found {len(notebooks)}"
+          for nb_path in notebooks:
+              data = json.loads(nb_path.read_text(encoding="utf-8"))
+              assert "cells" in data and len(data["cells"]) > 0, f"Empty notebook: {nb_path}"
+              for idx, cell in enumerate(data["cells"]):
+                  if cell.get("cell_type") != "code":
+                      continue
+                  lines = []
+                  for raw in cell.get("source", []):
+                      stripped = raw.lstrip()
+                      if stripped.startswith(("!", "%")):
+                          lines.append("# " + raw)
+                      else:
+                          lines.append(raw)
+                  ast.parse("".join(lines), filename=f"{nb_path.name}#cell{idx}")
+              print(f"OK notebook: {nb_path.name} ({len(data['cells'])} cells)")
+          EOF
+
+      - name: OSS hygiene scan (zero private paths, secrets, or local device IDs)
+        run: |
+          python - <<'EOF'
+          import pathlib, re, subprocess, sys
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          patterns = [
+              ("private_home_path", re.compile(r"/home/[a-zA-Z0-9_.-]+/")),
+              ("openai_key", re.compile(r"sk-[a-zA-Z0-9]{20,}")),
+              ("hf_token", re.compile(r"hf_[a-zA-Z0-9]{20,}")),
+              ("github_pat", re.compile(r"ghp_[a-zA-Z0-9]{20,}")),
+              ("local_pci_camera", re.compile(r"/dev/v4l/by-path/pci-0000:")),
+          ]
+          skip_files = {".github/workflows/vla-and-oss-ci.yml", "tests/test_bringup.py"}
+          violations = []
+          for rel in tracked:
+              if rel in skip_files:
+                  continue
+              p = pathlib.Path(rel)
+              if not p.is_file() or p.suffix in {".stl", ".png", ".jpg", ".jpeg", ".gif", ".pdf", ".safetensors", ".pt"}:
+                  continue
+              try:
+                  text = p.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+              for name, pat in patterns:
+                  for m in pat.finditer(text):
+                      line_no = text.count("\n", 0, m.start()) + 1
+                      violations.append(f"{rel}:{line_no} [{name}] {m.group(0)}")
+          if violations:
+              print("OSS HYGIENE VIOLATIONS:", file=sys.stderr)
+              for v in violations[:30]:
+                  print("  -", v, file=sys.stderr)
+              sys.exit(1)
+          print(f"OSS hygiene scan PASSED ({len(tracked)} tracked files, 0 violations)")
+          EOF

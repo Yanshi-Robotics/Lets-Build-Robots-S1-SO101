@@ -1,0 +1,4 @@
+# The upstream GR00T x86_64 extra adds decord; see VLA/training/README.md.
+-r linux-py312.txt
+lerobot[groot]==0.6.1
+decord==0.6.0

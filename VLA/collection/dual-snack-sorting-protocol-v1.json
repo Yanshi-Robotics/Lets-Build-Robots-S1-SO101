@@ -1,0 +1,94 @@
+{
+  "id": "dual-snack-sorting-v1",
+  "stage": "gate2-dual-unified",
+  "codebase_version": "v3.0",
+  "min_distinct_tasks": 6,
+  "require_distinct_branch_tasks": true,
+  "snacks": [
+    {
+      "id": "sort_mahua",
+      "mode": "sort",
+      "snack_code": "mahua",
+      "task_id": "sort_mahua"
+    },
+    {
+      "id": "sort_nangua",
+      "mode": "sort",
+      "snack_code": "nangua",
+      "task_id": "sort_nangua"
+    },
+    {
+      "id": "sort_guoren",
+      "mode": "sort",
+      "snack_code": "guoren",
+      "task_id": "sort_guoren"
+    },
+    {
+      "id": "serve_mahua",
+      "mode": "serve",
+      "snack_code": "mahua",
+      "task_id": "serve_mahua"
+    },
+    {
+      "id": "serve_nangua",
+      "mode": "serve",
+      "snack_code": "nangua",
+      "task_id": "serve_nangua"
+    },
+    {
+      "id": "serve_guoren",
+      "mode": "serve",
+      "snack_code": "guoren",
+      "task_id": "serve_guoren"
+    }
+  ],
+  "raw_parent": "datasets/vla/dual_sorting",
+  "split_dirs": {
+    "train": "dual_train",
+    "dev": "dual_dev"
+  },
+  "training_repo_id": "local/dual_train",
+  "development_repo_id": "local/dual_dev",
+  "bench_layout": {
+    "sort_bench": "isolated_green_mat_pickup_to_three_far_boxes_drop",
+    "serve_bench": "three_boxes_on_green_mat_pickup_to_black_zone_single_pack_clear",
+    "box_order_left_to_right": [
+      "guoren",
+      "nangua",
+      "mahua"
+    ],
+    "clear_black_zone_between_episodes": true,
+    "tabletop_corner_markers": false,
+    "groot_crop_margin_pct": 6.0
+  },
+  "recording": {
+    "first_invocation_saved_episodes_per_branch": 30,
+    "recommended_extended_episodes_per_branch": [
+      40,
+      50
+    ],
+    "total_mvp_episodes": 180,
+    "episode_time_s": 30,
+    "reset_time_s": 15,
+    "display_data": false,
+    "requires_terminal_log": false,
+    "max_lead_in_idle_frames_warn": 8,
+    "max_lead_in_idle_frames_fail": 15,
+    "post_grasp_dwell_s": 0.45,
+    "recovery_demo_ratio": [
+      0.15,
+      0.2
+    ],
+    "serve_to_sort_frame_ratio_bounds": [
+      0.45,
+      0.55
+    ]
+  },
+  "target_per_branch": {
+    "train": 24,
+    "dev": 6
+  },
+  "split_unit": "complete_episode",
+  "development_setup": "independently_rearranged_setup",
+  "development_interval": "[dev_start, dev_end)"
+}

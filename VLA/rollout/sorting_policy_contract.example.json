@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "yanshi-robotics/so101-smolvla-snack-sorting-v1",
+  "revision": "v1.0.0-best-step-015000",
+  "license": "apache-2.0",
+  "lerobot_version": "0.6.1",
+  "robot": {
+    "type": "so101_follower",
+    "rest_pose_deg": [0.9, -103.5, 93.9, 74.1, 14.3, 1.0],
+    "control_hz": 30
+  },
+  "canonical_tasks": {
+    "guoren": "Put the brown macadamia snack into the left box.",
+    "nangua": "Put the pumpkin seed crisp into the middle box.",
+    "mahua": "Put the yellow twist snack into the right box."
+  },
+  "safety_defaults": {
+    "max_grasp_attempts": 3,
+    "non_rest_stall_s": 4.0,
+    "max_run_s": 30.0,
+    "system0_max_step_deg_per_tick": 1.2
+  }
+}

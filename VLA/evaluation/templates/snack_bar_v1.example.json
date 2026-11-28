@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "protocol": "snack_bar_v1",
+  "max_duration_s": 45,
+  "scene_protocol": "30x24 cm matte green mat with 6 snack bags (2 per snack, >= 2.5 cm gap), fixed metal tin box below mat, direct desk lamp OFF, continuous non-empty tin clearing without emptying between chained trials; operator confirms safe stop path before each run.",
+  "models": [
+    {"name": "SmolVLA", "checkpoint": "", "execution_config": ""},
+    {"name": "pi05", "checkpoint": "", "execution_config": ""},
+    {"name": "GR00T-N1.7", "checkpoint": "", "execution_config": ""}
+  ]
+}

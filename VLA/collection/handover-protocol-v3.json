@@ -1,0 +1,32 @@
+{
+  "id": "handover-v3",
+  "snacks": [
+    {
+      "id": "mahua",
+      "task_id": "mahua"
+    },
+    {
+      "id": "nangua",
+      "task_id": "pumpkin-seed-crisp"
+    },
+    {
+      "id": "guoren",
+      "task_id": "macadamia-crisp"
+    }
+  ],
+  "raw_parent": "datasets/vla",
+  "training_repo_id": "local/vla_train",
+  "development_repo_id": "local/vla_dev",
+  "recording": {
+    "first_invocation_saved_episodes_per_snack": 50,
+    "display_data": true,
+    "requires_terminal_log": false
+  },
+  "target_per_snack": {
+    "train": 40,
+    "dev": 10
+  },
+  "split_unit": "complete_episode",
+  "development_setup": "independently_rearranged_setup",
+  "development_interval": "[dev_start, dev_end)"
+}

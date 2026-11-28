@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "experiment_name": "snacks-fewshot-01",
+  "checkpoint": "",
+  "base_stats": "",
+  "steps": null,
+  "batch": null,
+  "train": {
+    "root": "datasets/vla/train",
+    "repo_id": "local/vla_train",
+    "recording_config": "records/vla/mahua/recording.json",
+    "episode_map": "datasets/vla/episode-map.json",
+    "split": "train",
+    "episodes": []
+  },
+  "development": {
+    "root": "datasets/vla/dev",
+    "repo_id": "local/vla_dev",
+    "recording_config": "records/vla/mahua/recording.json",
+    "episode_map": "datasets/vla/episode-map.json",
+    "split": "dev",
+    "episodes": []
+  }
+}
