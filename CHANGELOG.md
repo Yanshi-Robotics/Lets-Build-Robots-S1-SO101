@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.0] - 2026-11-28
+
+### Added
+
+- Merge the complete VLA toolchain (`VLA/`, `VLM/`, `notebooks/`, `requirements/`) into the unified Season 1 SO-101 repository under the Apache License 2.0 (`LICENSE`, `CITATION.cff`, `CONTRIBUTING.md`, `SECURITY.md`).
+- Add `VLA/rollout/` implementing the single-handle zero-drop **System 2 / System 1 / System 0** safe-retract framework (`system0_retract.py`, `safe_episode_runner.py`, `sorting_policy_contract.example.json`, `test_safe_episode_runner.py`) with 3-step anti-sweep recovery, 3-attempt grasp counter, 4 s non-rest stall detection, and `<35 ms` mid-episode preemption.
+- Add four Colab training templates (`notebooks/`) for SmolVLA, π₀.₅, GR00T N1.7, and the serial 3-model A100 80 GB benchmark, all linked to the unified repository.
+- Add `.github/workflows/vla-and-oss-ci.yml` (zizmor pedantic compliant) covering System 2/1/0 tests, VLA/ACT unit tests, notebook JSON/AST validation, and zero-leak OSS hygiene checks.
+- Publish the pure-inference SmolVLA checkpoint [`yanshi-robotics/so101-smolvla-snack-sorting-v1`](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v1) (`v1.0.0-best-step-015000`, `Apache-2.0`; offline `sort_dev MAE 2.413°`, `L1_LR 17.650°`; physical SO-101 qualitative pass).
+
+### Changed
+
+- Re-license the repository from all rights reserved to `Apache-2.0`.
+- Update bilingual root READMEs to fix rollout CLI documentation (`lerobot-rollout`), reflect the merged repository structure, and credit Jeff Liu and Antigravity (Google DeepMind) alongside Claude Code and OpenAI Codex.
+
 ## [0.1.2] - 2026-10-12
 
 ### Fixed

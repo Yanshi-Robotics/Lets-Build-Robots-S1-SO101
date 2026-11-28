@@ -1,0 +1,306 @@
+{
+  "train_repo_id": "local/snacks_v1_train",
+  "dev_repo_id": "local/snacks_v1_dev",
+  "sources": [
+    {
+      "batch": "mahua-train-01",
+      "snack": "mahua",
+      "split": "train",
+      "repo_id": "local/mahua-train-01",
+      "root": "datasets/raw/mahua-train-01",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/mahua-train-01.json"
+    },
+    {
+      "batch": "mahua-train-02",
+      "snack": "mahua",
+      "split": "train",
+      "repo_id": "local/mahua-train-02",
+      "root": "datasets/raw/mahua-train-02",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/mahua-train-02.json"
+    },
+    {
+      "batch": "mahua-train-03",
+      "snack": "mahua",
+      "split": "train",
+      "repo_id": "local/mahua-train-03",
+      "root": "datasets/raw/mahua-train-03",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/mahua-train-03.json"
+    },
+    {
+      "batch": "mahua-train-04",
+      "snack": "mahua",
+      "split": "train",
+      "repo_id": "local/mahua-train-04",
+      "root": "datasets/raw/mahua-train-04",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/mahua-train-04.json"
+    },
+    {
+      "batch": "mahua-dev-01",
+      "snack": "mahua",
+      "split": "dev",
+      "repo_id": "local/mahua-dev-01",
+      "root": "datasets/raw/mahua-dev-01",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/mahua-dev-01.json"
+    },
+    {
+      "batch": "pumpkin-seed-crisp-train-01",
+      "snack": "pumpkin-seed-crisp",
+      "split": "train",
+      "repo_id": "local/pumpkin-seed-crisp-train-01",
+      "root": "datasets/raw/pumpkin-seed-crisp-train-01",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/pumpkin-seed-crisp-train-01.json"
+    },
+    {
+      "batch": "pumpkin-seed-crisp-train-02",
+      "snack": "pumpkin-seed-crisp",
+      "split": "train",
+      "repo_id": "local/pumpkin-seed-crisp-train-02",
+      "root": "datasets/raw/pumpkin-seed-crisp-train-02",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/pumpkin-seed-crisp-train-02.json"
+    },
+    {
+      "batch": "pumpkin-seed-crisp-train-03",
+      "snack": "pumpkin-seed-crisp",
+      "split": "train",
+      "repo_id": "local/pumpkin-seed-crisp-train-03",
+      "root": "datasets/raw/pumpkin-seed-crisp-train-03",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/pumpkin-seed-crisp-train-03.json"
+    },
+    {
+      "batch": "pumpkin-seed-crisp-train-04",
+      "snack": "pumpkin-seed-crisp",
+      "split": "train",
+      "repo_id": "local/pumpkin-seed-crisp-train-04",
+      "root": "datasets/raw/pumpkin-seed-crisp-train-04",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/pumpkin-seed-crisp-train-04.json"
+    },
+    {
+      "batch": "pumpkin-seed-crisp-dev-01",
+      "snack": "pumpkin-seed-crisp",
+      "split": "dev",
+      "repo_id": "local/pumpkin-seed-crisp-dev-01",
+      "root": "datasets/raw/pumpkin-seed-crisp-dev-01",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/pumpkin-seed-crisp-dev-01.json"
+    },
+    {
+      "batch": "macadamia-crisp-train-01",
+      "snack": "macadamia-crisp",
+      "split": "train",
+      "repo_id": "local/macadamia-crisp-train-01",
+      "root": "datasets/raw/macadamia-crisp-train-01",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/macadamia-crisp-train-01.json"
+    },
+    {
+      "batch": "macadamia-crisp-train-02",
+      "snack": "macadamia-crisp",
+      "split": "train",
+      "repo_id": "local/macadamia-crisp-train-02",
+      "root": "datasets/raw/macadamia-crisp-train-02",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/macadamia-crisp-train-02.json"
+    },
+    {
+      "batch": "macadamia-crisp-train-03",
+      "snack": "macadamia-crisp",
+      "split": "train",
+      "repo_id": "local/macadamia-crisp-train-03",
+      "root": "datasets/raw/macadamia-crisp-train-03",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/macadamia-crisp-train-03.json"
+    },
+    {
+      "batch": "macadamia-crisp-train-04",
+      "snack": "macadamia-crisp",
+      "split": "train",
+      "repo_id": "local/macadamia-crisp-train-04",
+      "root": "datasets/raw/macadamia-crisp-train-04",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/macadamia-crisp-train-04.json"
+    },
+    {
+      "batch": "macadamia-crisp-dev-01",
+      "snack": "macadamia-crisp",
+      "split": "dev",
+      "repo_id": "local/macadamia-crisp-dev-01",
+      "root": "datasets/raw/macadamia-crisp-dev-01",
+      "episodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "recording_config": "configs/macadamia-crisp-dev-01.json"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "snack-bar-v1",
+  "snacks": [
+    {
+      "id": "bar_mahua",
+      "snack_code": "mahua",
+      "task_id": "mahua"
+    },
+    {
+      "id": "bar_nangua",
+      "snack_code": "nangua",
+      "task_id": "pumpkin-seed-crisp"
+    },
+    {
+      "id": "bar_guoren",
+      "snack_code": "guoren",
+      "task_id": "macadamia-crisp"
+    }
+  ],
+  "raw_parent": "datasets/vla",
+  "split_dirs": {
+    "train": "bar_train",
+    "dev": "bar_dev"
+  },
+  "training_repo_id": "local/bar_train",
+  "development_repo_id": "local/bar_dev",
+  "recording": {
+    "first_invocation_saved_episodes_per_snack": 50,
+    "recommended_extended_episodes_per_snack": [
+      80,
+      100
+    ],
+    "episode_time_s": 45,
+    "reset_time_s": 30,
+    "display_data": true,
+    "requires_terminal_log": false,
+    "clear_tin_between_episodes": false,
+    "free_placement_mat_cm": [
+      30,
+      24
+    ]
+  },
+  "target_per_snack": {
+    "train": 40,
+    "dev": 10
+  },
+  "split_unit": "complete_episode",
+  "development_setup": "independently_rearranged_setup",
+  "development_interval": "[dev_start, dev_end)"
+}

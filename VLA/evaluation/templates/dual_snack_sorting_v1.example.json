@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "protocol": "dual_snack_sorting_v1",
+  "max_duration_s": 30,
+  "scene_protocol": "Dual Snack Sorting (dual-snack-sorting-v1, LeRobotDataset v3.0, 60 trials/model): (1) 24 Serve trials (8x3: three boxes on the green mat, left=guoren, middle=nangua, right=mahua, deliver to single-pack-clear black zone using the 3 distinct English atomic prompts 'Pick up the brown macadamia snack from the left box.' / 'Pick up the pumpkin seed crisp from the middle box.' / 'Pick up the yellow twist snack from the right box.'); (2) 24 Sort trials (8x3: isolated snack across 5 green-mat zones, three boxes at far edge, return into matching box using the 3 distinct English atomic prompts 'Put the brown macadamia snack into the left box.' / 'Put the pumpkin seed crisp into the middle box.' / 'Put the yellow twist snack into the right box.'); (3) 12 cross-bench continuity trials (2x3 Serve + 2x3 Sort with the same single policy checkpoint without reloading weights). Chinese dialogue stays in the System 2 UI layer; System 1 VLA receives the 6 distinct English atomic prompts.",
+  "models": [
+    {
+      "name": "smolvla-dual-v1",
+      "checkpoint": "outputs/smolvla_dual_v1/checkpoints/020000/pretrained_model",
+      "execution_config": "configs/rollout-smolvla-dual-v1.json"
+    },
+    {
+      "name": "pi05-dual-v1",
+      "checkpoint": "outputs/pi05_dual_v1/checkpoints/020000/pretrained_model",
+      "execution_config": "configs/rollout-pi05-dual-v1.json"
+    },
+    {
+      "name": "groot-n17-dual-v1",
+      "checkpoint": "outputs/groot_n17_dual_v1/checkpoints/015000/pretrained_model",
+      "execution_config": "configs/rollout-groot-dual-v1.json"
+    }
+  ]
+}

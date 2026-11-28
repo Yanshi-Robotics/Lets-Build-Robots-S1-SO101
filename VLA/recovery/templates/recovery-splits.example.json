@@ -1,0 +1,51 @@
+{
+  "schema_version": 2,
+  "training_repo_id": "your-account/recovery-train",
+  "sources": [
+    {
+      "id": "ep17-train",
+      "group": "old",
+      "split": "train",
+      "root": "./datasets/snacks-v1/train",
+      "repo_id": "your-account/snacks-v1-train",
+      "episode_map": "./datasets/snacks-v1/episode-map.json",
+      "episodes": []
+    },
+    {
+      "id": "ep17-dev",
+      "group": "old",
+      "split": "dev",
+      "root": "./datasets/snacks-v1/dev",
+      "repo_id": "your-account/snacks-v1-dev",
+      "episode_map": "./datasets/snacks-v1/episode-map.json",
+      "episodes": []
+    },
+    {
+      "id": "recovery-train-a",
+      "group": "new",
+      "split": "train",
+      "root": "./datasets/recovery-batch-a",
+      "repo_id": "your-account/recovery-batch-a",
+      "recording_config": "./configs/recovery-batch-a-record.json",
+      "episodes": []
+    },
+    {
+      "id": "recovery-train-b",
+      "group": "new",
+      "split": "train",
+      "root": "./datasets/recovery-batch-b",
+      "repo_id": "your-account/recovery-batch-b",
+      "recording_config": "./configs/recovery-batch-b-record.json",
+      "episodes": []
+    },
+    {
+      "id": "recovery-dev",
+      "group": "new",
+      "split": "dev",
+      "root": "./datasets/recovery-dev-batch",
+      "repo_id": "your-account/recovery-dev-batch",
+      "recording_config": "./configs/recovery-dev-batch-record.json",
+      "episodes": []
+    }
+  ]
+}

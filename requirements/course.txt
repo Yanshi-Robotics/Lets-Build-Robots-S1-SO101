@@ -1,0 +1,5 @@
+# Platform wheels may differ. Linux x86_64 CPython 3.12 uses the complete companion lock.
+lerobot[core-scripts,feetech,smolvla,pi,training,dataset-viz]==0.6.1
+torch==2.11.0
+torchvision==0.26.0
+transformers==5.5.4

@@ -1,0 +1,92 @@
+[
+  {
+    "id": "sort_mahua",
+    "mode": "sort",
+    "snack_code": "mahua",
+    "box_position": "right",
+    "instruction": "Put the yellow twist snack into the right box.",
+    "explicit_instruction": "Put the yellow twist snack into the right box.",
+    "ablation_unified_instruction": "Put the snack on the mat into its matching box.",
+    "zh_display": "把小麻花放回右边的盒子里。",
+    "zh_explicit_instruction": "把小麻花放回对应的盒子里。",
+    "zh_unified_instruction": "把桌上的零食放回对应的盒子里。",
+    "speech_aliases": [
+      "小麻花",
+      "麻花"
+    ]
+  },
+  {
+    "id": "sort_nangua",
+    "mode": "sort",
+    "snack_code": "nangua",
+    "box_position": "middle",
+    "instruction": "Put the pumpkin seed crisp into the middle box.",
+    "explicit_instruction": "Put the pumpkin seed crisp into the middle box.",
+    "ablation_unified_instruction": "Put the snack on the mat into its matching box.",
+    "zh_display": "把南瓜仁酥放回中间的盒子里。",
+    "zh_explicit_instruction": "把南瓜仁酥放回对应的盒子里。",
+    "zh_unified_instruction": "把桌上的零食放回对应的盒子里。",
+    "speech_aliases": [
+      "南瓜仁酥",
+      "南瓜酥"
+    ]
+  },
+  {
+    "id": "sort_guoren",
+    "mode": "sort",
+    "snack_code": "guoren",
+    "box_position": "left",
+    "instruction": "Put the brown macadamia snack into the left box.",
+    "explicit_instruction": "Put the brown macadamia snack into the left box.",
+    "ablation_unified_instruction": "Put the snack on the mat into its matching box.",
+    "zh_display": "把夏威夷果仁酥放回左边的盒子里。",
+    "zh_explicit_instruction": "把夏威夷果仁酥放回对应的盒子里。",
+    "zh_unified_instruction": "把桌上的零食放回对应的盒子里。",
+    "speech_aliases": [
+      "夏威夷果仁酥",
+      "夏威夷果"
+    ]
+  },
+  {
+    "id": "serve_mahua",
+    "mode": "serve",
+    "snack_code": "mahua",
+    "box_position": "right",
+    "instruction": "Pick up the yellow twist snack from the right box.",
+    "explicit_instruction": "Pick up the yellow twist snack from the right box.",
+    "zh_display": "从右边盒子里拿一个小麻花出来。",
+    "zh_explicit_instruction": "拿一个小麻花出来。",
+    "speech_aliases": [
+      "小麻花",
+      "麻花"
+    ]
+  },
+  {
+    "id": "serve_nangua",
+    "mode": "serve",
+    "snack_code": "nangua",
+    "box_position": "middle",
+    "instruction": "Pick up the pumpkin seed crisp from the middle box.",
+    "explicit_instruction": "Pick up the pumpkin seed crisp from the middle box.",
+    "zh_display": "从中间盒子里拿一个南瓜仁酥出来。",
+    "zh_explicit_instruction": "拿一个南瓜仁酥出来。",
+    "speech_aliases": [
+      "南瓜仁酥",
+      "南瓜酥"
+    ]
+  },
+  {
+    "id": "serve_guoren",
+    "mode": "serve",
+    "snack_code": "guoren",
+    "box_position": "left",
+    "instruction": "Pick up the brown macadamia snack from the left box.",
+    "explicit_instruction": "Pick up the brown macadamia snack from the left box.",
+    "zh_display": "从左边盒子里拿一个夏威夷果仁酥出来。",
+    "zh_explicit_instruction": "拿一个夏威夷果仁酥出来。",
+    "speech_aliases": [
+      "夏威夷果仁酥",
+      "夏威夷果"
+    ]
+  }
+]
