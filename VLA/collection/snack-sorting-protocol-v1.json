@@ -1,0 +1,70 @@
+{
+  "id": "snack-sorting-v1",
+  "stage": "solo-snack-sorting",
+  "codebase_version": "v3.0",
+  "min_distinct_tasks": 3,
+  "require_distinct_branch_tasks": true,
+  "snacks": [
+    {
+      "id": "sort_mahua",
+      "mode": "sort",
+      "snack_code": "mahua",
+      "task_id": "sort_mahua"
+    },
+    {
+      "id": "sort_nangua",
+      "mode": "sort",
+      "snack_code": "nangua",
+      "task_id": "sort_nangua"
+    },
+    {
+      "id": "sort_guoren",
+      "mode": "sort",
+      "snack_code": "guoren",
+      "task_id": "sort_guoren"
+    }
+  ],
+  "raw_parent": "datasets/vla/snack_sorting",
+  "split_dirs": {
+    "train": "sort_train",
+    "dev": "sort_dev"
+  },
+  "training_repo_id": "local/sort_train",
+  "development_repo_id": "local/sort_dev",
+  "bench_layout": {
+    "sort_bench": "isolated_green_mat_pickup_to_three_far_boxes_drop",
+    "box_order_left_to_right": [
+      "guoren",
+      "nangua",
+      "mahua"
+    ],
+    "tabletop_corner_markers": false,
+    "groot_crop_margin_pct": 6.0
+  },
+  "recording": {
+    "first_invocation_saved_episodes_per_branch": 30,
+    "recommended_extended_episodes_per_branch": [
+      40,
+      50
+    ],
+    "episode_time_s": 30,
+    "reset_time_s": 15,
+    "display_data": false,
+    "requires_terminal_log": false,
+    "max_lead_in_idle_frames_warn": 8,
+    "max_lead_in_idle_frames_fail": 15,
+    "post_grasp_dwell_s": 0.45,
+    "recovery_demo_ratio": [
+      0.15,
+      0.2
+    ],
+    "sort_mat_zones": 5
+  },
+  "target_per_branch": {
+    "train": 24,
+    "dev": 6
+  },
+  "split_unit": "complete_episode",
+  "development_setup": "independently_rearranged_setup",
+  "development_interval": "[dev_start, dev_end)"
+}

@@ -60,6 +60,11 @@ SNACK_BAR_TASKS = {row["id"]:row["instruction"] for row in read(Path(__file__).w
 SNACK_BAR_SNACKS = {row["id"]:row["task_id"] for row in SNACK_BAR_SPEC["snacks"]}
 SNACK_BAR_ALIASES = {row.get("snack_code", row["id"]): row["id"] for row in SNACK_BAR_SPEC["snacks"]} | {row["id"]: row["id"] for row in SNACK_BAR_SPEC["snacks"]}
 
+SNACK_SORTING_PROTOCOL_PATH = Path(__file__).with_name("snack-sorting-protocol-v1.json")
+SNACK_SORTING_SPEC = read(SNACK_SORTING_PROTOCOL_PATH)
+SNACK_SORTING_SNACKS = {row["id"]:row["task_id"] for row in SNACK_SORTING_SPEC["snacks"]}
+SNACK_SORTING_ALIASES = {row.get("snack_code", row["id"]): row["id"] for row in SNACK_SORTING_SPEC["snacks"]} | {row["id"]: row["id"] for row in SNACK_SORTING_SPEC["snacks"]}
+
 DUAL_SORT_ONLY_PROTOCOL_PATH = Path(__file__).with_name("dual-snack-sorting-sort-protocol-v1.json")
 DUAL_SORT_ONLY_SPEC = read(DUAL_SORT_ONLY_PROTOCOL_PATH)
 DUAL_PROTOCOL_PATH = Path(__file__).with_name("dual-snack-sorting-protocol-v1.json")
@@ -70,10 +75,23 @@ DUAL_SORT_ONLY_ALIASES = {row.get("snack_code", row["id"]): row["id"] for row in
 DUAL_SNACKS = {row["id"]:row["task_id"] for row in DUAL_SPEC["snacks"]}
 DUAL_ALIASES = {row["id"]: row["id"] for row in DUAL_SPEC["snacks"]}
 
-PROTOCOLS = ("handover-v3", "snack-bar-v1", "dual-snack-sorting-sort-v1", "dual-snack-sorting-v1")
+PROTOCOLS = ("handover-v3", "snack-bar-v1", "snack-sorting-v1", "dual-snack-sorting-sort-v1", "dual-snack-sorting-v1")
 
 
 def protocol_context(protocol="handover-v3"):
+    if protocol == "snack-sorting-v1":
+        return {
+            "id": "snack-sorting-v1",
+            "path": SNACK_SORTING_PROTOCOL_PATH,
+            "spec": SNACK_SORTING_SPEC,
+            "tasks": DUAL_TASKS,
+            "snacks": SNACK_SORTING_SNACKS,
+            "aliases": SNACK_SORTING_ALIASES,
+            "split_dirs": dict(SNACK_SORTING_SPEC.get("split_dirs", {"train": "sort_train", "dev": "sort_dev"})),
+            "prior_hashes": set(),
+            "selected_subdir": "selected-sort",
+            "lock_name": ".snack-sorting-v1.lock",
+        }
     if protocol == "dual-snack-sorting-v1":
         return {
             "id": "dual-snack-sorting-v1",
@@ -525,7 +543,7 @@ def main():
         action.add_argument("--protocol",choices=PROTOCOLS,default="handover-v3")
         action.add_argument("--review-dir",type=Path,default=Path("records/vla"))
     for action in (commands,confirm):
-        action.add_argument("--output",type=Path,default=Path(SPEC["raw_parent"]))
+        action.add_argument("--output",type=Path,default=None)
     args = parser.parse_args()
     if args.action == "declare-settings":
         def arm(side):
@@ -540,13 +558,15 @@ def main():
                         source_mode=args.source,root=args.root,repo_id=args.repo_id,protocol=args.protocol)
         print(json.dumps(source["episodes"],ensure_ascii=False))
     elif args.action == "plan":
-        commands = plan(selections(args.review_dir,protocol=args.protocol),args.review_dir,args.output)
+        output = args.output or Path(protocol_context(args.protocol)["spec"]["raw_parent"])
+        commands = plan(selections(args.review_dir,protocol=args.protocol),args.review_dir,output)
         if not commands:
             print("# Both merges already exist. Run handover_v3.py verify with the same output.")
         for command in commands:
             print(render(command,args.shell))
     else:
-        result = verify(args.review_dir,args.output,protocol=args.protocol)
+        output = args.output or Path(protocol_context(args.protocol)["spec"]["raw_parent"])
+        result = verify(args.review_dir,output,protocol=args.protocol)
         print(json.dumps(result["counts"]))
 
 

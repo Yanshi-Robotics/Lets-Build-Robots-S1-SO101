@@ -141,6 +141,7 @@ def build(args):
         catalogs = {
             "handover-v3": TASKS,
             "snack-bar-v1": SNACK_BAR_TASKS,
+            "snack-sorting-v1": DUAL_SORT_ONLY_TASKS,
             "dual-snack-sorting-sort-v1": DUAL_SORT_ONLY_TASKS,
             "dual-snack-sorting-v1": DUAL_SORTING_TASKS,
         }
@@ -282,7 +283,7 @@ def main(argv=None):
     snack_choices = list(dict.fromkeys([*TASKS, *SNACK_BAR_TASKS, *DUAL_SORTING_TASKS]))
     g=p.add_mutually_exclusive_group(required=True);g.add_argument("--snack",choices=snack_choices);g.add_argument("--task");g.add_argument("--diagnostic",action="store_true",help="Independent empty-gripper Rest-to-Rest task; use --episodes 1")
     p.add_argument("--root",type=Path,required=True)
-    p.add_argument("--protocol",choices=("handover-v3","snack-bar-v1","dual-snack-sorting-sort-v1","dual-snack-sorting-v1"),default="handover-v3")
+    p.add_argument("--protocol",choices=("handover-v3","snack-bar-v1","snack-sorting-v1","dual-snack-sorting-sort-v1","dual-snack-sorting-v1"),default="handover-v3")
     p.add_argument("--episodes",type=int,default=5)
     p.add_argument("--episode-seconds",type=float,default=None)
     p.add_argument("--reset-seconds",type=float,default=None)
@@ -292,9 +293,9 @@ def main(argv=None):
     p.add_argument("--output",type=Path,required=True)
     a=p.parse_args(argv)
     if a.episode_seconds is None:
-        a.episode_seconds = 30 if a.protocol in ("dual-snack-sorting-sort-v1", "dual-snack-sorting-v1") else 45 if a.protocol == "snack-bar-v1" else 60
+        a.episode_seconds = 30 if a.protocol in ("snack-sorting-v1", "dual-snack-sorting-sort-v1", "dual-snack-sorting-v1") else 45 if a.protocol == "snack-bar-v1" else 60
     if a.reset_seconds is None:
-        a.reset_seconds = 15 if a.protocol in ("dual-snack-sorting-sort-v1", "dual-snack-sorting-v1") else 30 if a.protocol == "snack-bar-v1" else 60
+        a.reset_seconds = 15 if a.protocol in ("snack-sorting-v1", "dual-snack-sorting-sort-v1", "dual-snack-sorting-v1") else 30 if a.protocol == "snack-bar-v1" else 60
     config=build(a)
     if a.output.exists(): raise ValueError("Choose a new config filename; existing files are preserved")
     a.output.parent.mkdir(parents=True,exist_ok=True)
