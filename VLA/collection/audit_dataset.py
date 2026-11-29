@@ -44,6 +44,7 @@ LEGACY_TASKS = {
     row["instruction"] for row in json.loads((HERE / "tasks.json").read_text(encoding="utf-8"))
 }
 PROTOCOL_MIN_TASKS = {
+    "snack-sorting-v1": 3,
     "dual-snack-sorting-sort-v1": 3,
     "dual-snack-sorting-v1": 6,
     "snack-bar-v1": 3,
@@ -402,7 +403,7 @@ def audit_dataset(
         SNACK_BAR_TASKS
         if protocol == "snack-bar-v1"
         else DUAL_SORT_TASKS
-        if protocol == "dual-snack-sorting-sort-v1"
+        if protocol in ("snack-sorting-v1", "dual-snack-sorting-sort-v1")
         else DUAL_SORTING_TASKS
         if protocol == "dual-snack-sorting-v1"
         else LEGACY_TASKS
@@ -412,7 +413,7 @@ def audit_dataset(
     found_tasks = set(tasks_map.values())
     ablation_used = bool(
         allow_single_task_ablation
-        and protocol in ("dual-snack-sorting-sort-v1", "dual-snack-sorting-v1")
+        and protocol in ("snack-sorting-v1", "dual-snack-sorting-sort-v1", "dual-snack-sorting-v1")
         and (found_tasks & DUAL_ABLATION_TASKS)
     )
     effective_allowed = (allowed_tasks | DUAL_ABLATION_TASKS) if ablation_used else allowed_tasks
@@ -650,7 +651,7 @@ def audit_dataset(
         root,
         frame_stride=frame_stride,
         max_overexposed_pct=max_overexposed_pct,
-        use_work_roi=protocol in ("dual-snack-sorting-v1", "dual-snack-sorting-sort-v1"),
+        use_work_roi=protocol in ("snack-sorting-v1", "dual-snack-sorting-v1", "dual-snack-sorting-sort-v1"),
     )
 
     # Gate 5: Coverage & task balance (real PASS/WARN/FAIL logic)
@@ -783,8 +784,8 @@ def main() -> None:
     parser.add_argument("--root", type=Path, required=True, help="Local LeRobot v3.0 dataset root")
     parser.add_argument(
         "--protocol",
-        choices=["dual-snack-sorting-v1", "dual-snack-sorting-sort-v1", "snack-bar-v1", "handover-v3", "any"],
-        default="dual-snack-sorting-v1",
+        choices=["snack-sorting-v1", "dual-snack-sorting-v1", "dual-snack-sorting-sort-v1", "snack-bar-v1", "handover-v3", "any"],
+        default="snack-sorting-v1",
     )
     parser.add_argument("--frame-stride", type=int, default=15, help="Sample every Nth video frame for overexposure check")
     parser.add_argument("--max-overexposed-pct", type=float, default=3.0)
