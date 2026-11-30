@@ -13,13 +13,13 @@ Source of truth: [`dual_snack_sorting_tasks.json`](dual_snack_sorting_tasks.json
 | **Sort** (Stage 1) | 小麻花 (`mahua`) | `Put the yellow twist snack into the right box.` | `local/sort_mahua` | Right (`right`) |
 | **Sort** (Stage 1) | 南瓜仁酥 (`nangua`) | `Put the pumpkin seed crisp into the middle box.` | `local/sort_nangua` | Middle (`middle`) |
 | **Sort** (Stage 1) | 夏威夷果仁酥 (`guoren`) | `Put the brown macadamia snack into the left box.` | `local/sort_guoren` | Left (`left`) |
-| **Serve** (Stage 2) | 小麻花 (`mahua`) | `Hand me the yellow twist snack.` | `local/serve_mahua` | Handover / tray |
-| **Serve** (Stage 2) | 南瓜仁酥 (`nangua`) | `Hand me the pumpkin seed crisp.` | `local/serve_nangua` | Handover / tray |
-| **Serve** (Stage 2) | 夏威夷果仁酥 (`guoren`) | `Hand me the brown macadamia snack.` | `local/serve_guoren` | Handover / tray |
+| **Serve** (Stage 2) | 小麻花 (`mahua`) | `Pick up the yellow twist snack from the right box.` | `local/serve_mahua` | Right box → tray (`right`) |
+| **Serve** (Stage 2) | 南瓜仁酥 (`nangua`) | `Pick up the pumpkin seed crisp from the middle box.` | `local/serve_nangua` | Middle box → tray (`middle`) |
+| **Serve** (Stage 2) | 夏威夷果仁酥 (`guoren`) | `Pick up the brown macadamia snack from the left box.` | `local/serve_guoren` | Left box → tray (`left`) |
 
 ## 2. Four-Directory Physical Isolation (No Mixing!)
 
-Every recording campaign root (e.g. `S1-SO101/03-数据集/vla/2026-11-27-dual-snack-sorting-v1/`) MUST strictly separate raw, intermediate, native merged, and $\pi_{0.5}$ quantile-patched assets:
+Every recording campaign root (e.g. `S1-SO101/M1-Dataset/vla/2026-11-27-dual-snack-sorting-v1/`) MUST strictly separate raw, intermediate, native merged, and $\pi_{0.5}$ quantile-patched assets:
 
 ```text
 <campaign-root>/
@@ -44,7 +44,7 @@ lerobot-record \
   --dataset.repo_id=local/sort_mahua --dataset.root="${DATA_ROOT:-datasets/vla/dual}/original-dataset/sort_mahua" \
   --dataset.single_task="Put the yellow twist snack into the right box." \
   --dataset.num_episodes=30 --dataset.fps=30 --dataset.episode_time_s=30 --dataset.reset_time_s=15 \
-  --dataset.no_stamp=true --dataset.push_to_hub=false --display_data=true --resume=false
+  --dataset.no_stamp=true --dataset.push_to_hub=false --display_data=false --resume=false
 ```
 
 - **Independent dev tail**: Keep the final 6 episodes (`ep24..29`, `--dev-start 24`) completely separate from training so offline `sort_dev` evaluation never leaks training episodes.
