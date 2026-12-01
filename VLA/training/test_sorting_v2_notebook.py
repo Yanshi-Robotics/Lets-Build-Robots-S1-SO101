@@ -47,6 +47,14 @@ class TestSortingV2Notebook(TestCase):
         self.assertNotIn("image_transforms.return_uint8", full_text)
         self.assertIn("MIN_V2_TRAIN_EPISODES = 96", full_text)
         self.assertIn("MIN_V2_DEV_EPISODES = 24", full_text)
+        self.assertIn('OUTPUT_HF_NAMESPACE = "<your-hf-user>"', full_text)
+        self.assertIn("PRIVATE_OUTPUT_REPO = False", full_text)
+        self.assertIn('DRIVE_RUN_SUBDIR = "so101_vla_colab/v2_serial_run"', full_text)
+        self.assertIn("validate_output_repo_namespace(", full_text)
+        self.assertNotIn("yanshi_vla_colab", full_text)
+        self.assertNotIn("so101-smolvla-sort-en3-v2-96ep-20261130", full_text)
+        self.assertNotIn("so101-pi05-sort-en3-v2-96ep-20261130", full_text)
+        self.assertNotIn("so101-groot-sort-en3-v2-96ep-20261130", full_text)
         self.assertIn("PI05_MODE = \"full_ft_32\"", full_text)
         self.assertIn("SMOLVLA_BS = 128", full_text)
         self.assertIn("SMOLVLA_STEPS = 25000", full_text)
@@ -164,6 +172,29 @@ class TestSortingV2Notebook(TestCase):
             csv_txt = out_csv.read_text(encoding="utf-8")
             self.assertIn("100,0.412,2.10,1.0e-05,0.45,0.02", csv_txt)
             self.assertIn("1500,0.088,0.92,2.5e-05,0.41,0.01", csv_txt)
+
+            # Test 0-CU output repo namespace guard (blocks placeholders, strangers, and read-only org roles)
+            validate_ns = ns["validate_output_repo_namespace"]
+            stranger = {"name": "alice", "orgs": []}
+            readonly_member = {"name": "bob", "orgs": [{"name": "yanshi-robotics", "roleInOrg": "read"}]}
+            maintainer = {"name": "maintainer", "orgs": [{"name": "yanshi-robotics", "roleInOrg": "admin"}]}
+
+            with self.assertRaises(ValueError):
+                validate_ns("<your-hf-user>/so101-sort-en3-v2-smolvla", stranger, stage_label="smolvla")
+            with self.assertRaises(ValueError):
+                validate_ns("alice/so101-sort-YYYYMMDD", stranger, stage_label="smolvla")
+            with self.assertRaises(ValueError):
+                validate_ns("yanshi-robotics/so101-sort-en3-v2-smolvla", stranger, stage_label="smolvla")
+            with self.assertRaises(ValueError):
+                validate_ns("yanshi-robotics/so101-sort-en3-v2-smolvla", readonly_member, stage_label="smolvla")
+            self.assertEqual(
+                validate_ns("alice/so101-sort-en3-v2-smolvla", stranger, stage_label="smolvla"),
+                "alice/so101-sort-en3-v2-smolvla",
+            )
+            self.assertEqual(
+                validate_ns("yanshi-robotics/so101-sort-en3-v2-smolvla", maintainer, stage_label="smolvla"),
+                "yanshi-robotics/so101-sort-en3-v2-smolvla",
+            )
 
     def test_all_four_mirror_notebooks_exist_and_match_sha256(self):
         digests = set()

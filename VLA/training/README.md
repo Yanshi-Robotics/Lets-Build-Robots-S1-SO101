@@ -50,7 +50,7 @@ lerobot-train --config_path=outputs/smolvla-snack-bar-formal/checkpoints/last/pr
 
 ## 3. EP19 π₀.₅ & EP20 GR00T N1.7 preparation (same `bar_train`)
 
-`prepare_policy.py --policy pi05|groot` reads the identical `bar_train` export, validates training-only quantile (`q01`/`q99` for π₀.₅) or min/max (GR00T) statistics, writes 5-photometric-only `image_transforms` (`affine.weight=0.0`), and locks the 40-character upstream base commit. For cloud training on Google Colab A100, push the verified `bar_train` / `bar_dev` to a private Hugging Face repo (e.g. `yanshi-robotics/...`) and pull back the selected `pretrained_model` package (weights + stats + processors) for local RTX 5070 Ti inference.
+`prepare_policy.py --policy pi05|groot` reads the identical `bar_train` export, validates training-only quantile (`q01`/`q99` for π₀.₅) or min/max (GR00T) statistics, writes 5-photometric-only `image_transforms` (`affine.weight=0.0`), and locks the 40-character upstream base commit. For cloud training on Google Colab A100, push the sanitized `bar_train` / `bar_dev` to a Hugging Face repo (e.g. `yanshi-robotics/...`; default `public` on HF Hub to avoid the 100 GB free-tier private quota, and declare `private` only when explicitly required) and pull back the selected `pretrained_model` package (weights + stats + processors) for local RTX 5070 Ti inference.
 
 ## 4. Rollout config preparation (`prepare_rollout.py`)
 
