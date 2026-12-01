@@ -72,27 +72,28 @@ def build_notebook_dict(dataset_shas: dict[str, str] | None = None) -> dict[str,
         embedded_sha256[name] = _sha256_bytes(raw)
 
     cell0_md = (
-        "# Experiment on VLA Sorting Task V2 — Module Final Freeze Serial A100 80 GB Notebook\n\n"
-        "> **Season 1 VLA Sorting Module 最终封版训练总控本**（`LeRobot 0.6.1` · `LeRobotDataset v3.0` · 单文件免 `git push` 自包含）  \n"
+        "# SO-101 VLA Sorting Task V2 — 80 GB+ Serial 3-Model Cloud Training Template\n\n"
+        "> **Season 1 VLA Sorting V2 通用三模型串行训练模板**（`LeRobot 0.6.1` · `LeRobotDataset v3.0` · 单文件自包含，支持 Colab `A100 80 GB` / `G4 96 GB` · AutoDL · RunPod）  \n"
         "> **串行三阶段**：`Stage 1 SmolVLA V2 (bs=128×25k · FP32 expert)` → `Stage 2 π₀.₅ V2 (Flagship 80 GB Full-FT 2.83B · bs=32×30k · SDPA)` → `Stage 3 GR00T N1.7 V2 (bs=64×25k · SDPA)`\n\n"
-        "### 核心铁律与工程护栏\n"
-        "1. **不限 24 h、80 GB 显存满载与充分训练优先**：不因单次会话时长上限妥协 batch size 或训练轮数；跨 24 h 断开后重开本 Notebook 点击 **Run all** 即可自动从最新 HF Hub Tag 与 Drive `stage_status.json` 无缝续训。\n"
+        "### 核心工程护栏\n"
+        "1. **不限 24 h、80 GB+ 显存满载与充分训练优先**：不因单次会话时长上限妥协 batch size 或训练轮数；跨 24 h 断开后重开本 Notebook 点击 **Run all** 即可自动从最新 HF Hub Tag 与 Drive `stage_status.json` 无缝续训。\n"
         "2. **50 步冒烟显存门禁（`<= 74 GiB`）**：每阶段先跑 50 步验真 `trainable_bf16 == 0` 与峰值显存；若逼近 OOM 自动安全降一档 batch size 并按 $\\sqrt{\\text{bs}}$ 重算学习率。\n"
         "3. **Watchdog v2 + 全阶段 DiskGuard v3**：正常无输出门限 `600 s`，上传检查点自动放宽至 **`1800 s`** 并打印 60 s 心跳；`HF_XET_HIGH_PERFORMANCE=1` 全局拉满上传带宽；三阶段统一两级滚动清盘（绝不撑爆 Colab SSD）。\n"
-        "4. **零漂移自包含评测与自动归档**：Cell 3 内嵌带 SHA-256 校验锁的仓内正本脚本；完训后自动流式评测全部 10 档 V2 `24ep dev` + 对最优档复测 V1 `18ep dev` 跨代对照 + GR00T FP32/BF16 对齐检验，自动落盘全部曲线与环境快照至 Drive `artifacts/`，并在 60 秒后调用 `runtime.unassign()` 停计 CU。\n\n"
-        "### 启动前 2 项检查\n"
-        "- Colab 左侧 **Secrets (钥匙图标)** 已写入对 `yanshi-robotics` 具读写权限的 `HF_TOKEN`（开启 Notebook 访问权限）。\n"
+        "4. **零漂移自包含评测与自动归档**：Cell 3 内嵌带 SHA-256 校验锁的仓内正本脚本；完训后自动流式评测全部 10 档 V2 `24ep dev` + 可选 V1 跨代对照 + GR00T FP32/BF16 对齐检验，自动落盘全部曲线与环境快照至 Drive `artifacts/`，并在 60 秒后调用 `runtime.unassign()` 停计 CU。\n\n"
+        "### 启动前 3 项检查\n"
+        "- 在 **Cell 1** 将 `OUTPUT_HF_NAMESPACE` 改为**你自己的 Hugging Face 用户名**（或你具写权限的组织名）；默认输入数据仓已指向公开的 `yanshi-robotics/so101-snack-sorting-v2-*@v2.0.0`（开箱免授权只读复现，也可替换为自己的数据集）。\n"
+        "- Colab 左侧 **Secrets (钥匙图标)** 已写入你自己的写入权限 **`HF_TOKEN`**（Write token，开启 Notebook 访问权限；Cell 4 会在 0-CU 阶段自动核验你对目标输出命名空间的写权限）。\n"
         "- Hugging Face 账号已点击同意 3 个门控基座协议：`google/paligemma-3b-pt-224`、`nvidia/GR00T-N1.7-3B`、`nvidia/Cosmos-Reason2-2B`。\n"
-        "- 选择 **A100 High-RAM (80 GB)** 运行时 → 点击 **Runtime → Run all** 即可合盖后台运行。\n"
+        "- 选择 **A100 High-RAM (80 GB)** 或 **G4 (96 GB)** 运行时 → 点击 **Runtime → Run all** 即可合盖后台运行。\n"
     )
 
-    cell1_code = f"""#@title 1. V2 Module 最终封版三模型串行配置（A100 80 GB 满载 + 跨 24h 自动续训）
+    cell1_code = f"""#@title 1. V2 三模型串行训练配置（通用模板 · 80 GB+ 满载 + 跨 24h 自动续训）
 NETWORK_MODE = "auto" #@param ["auto", "direct", "autodl_turbo", "hf_mirror"]
 LEROBOT_VERSION = "0.6.1" #@param {{type:"string"}}
 REQUIRE_A100_80GB = True #@param {{type:"boolean"}}
 SEED = 42 #@param {{type:"integer"}}
 
-# --- 3 份 V2 最终封版公开 HF 数据仓（Apache-2.0 公开免 Token 只读，锁定不可变 v2.0.0 Tag） + 可选 V1 回归对照 ---
+# --- 3 份 V2 官方公开只读数据仓（Apache-2.0 公开免 Token 只读，锁定不可变 v2.0.0 Tag；也可替换为你自己的 v3.0 数据集） ---
 NATIVE_TRAIN_REPO = "yanshi-robotics/so101-snack-sorting-v2-train" #@param {{type:"string"}}
 NATIVE_TRAIN_REV = "v2.0.0" #@param {{type:"string"}}
 PI05_TRAIN_REPO = "yanshi-robotics/so101-snack-sorting-v2-train-pi05" #@param {{type:"string"}}
@@ -101,7 +102,7 @@ DEV_REPO = "yanshi-robotics/so101-snack-sorting-v2-dev" #@param {{type:"string"}
 DEV_REV = "v2.0.0" #@param {{type:"string"}}
 V1_DEV_REPO = "yanshi-robotics/so101-dual-sort-en3-18ep-dev-20261127" #@param {{type:"string"}}
 V1_DEV_REV = "v1.0-sort-en3-18ep-dev" #@param {{type:"string"}}
-RUN_V1_DEV_REGRESSION = True #@param {{type:"boolean"}}  # 对内部账号自动执行 V1 18ep 跨代对比；无权访问内部 V1 私仓时自动跳过
+RUN_V1_DEV_REGRESSION = False #@param {{type:"boolean"}}  # 可选：开启后对最优档补跑 V1 18ep 跨代对比
 
 LOCKED_V2_DATASET_SHAS = {{
     "smolvla_groot_train": "{native_sha}",
@@ -114,11 +115,20 @@ MIN_V2_TRAIN_FRAMES = 28000
 MIN_V2_DEV_EPISODES = 24
 MIN_DISTINCT_TASKS = 3
 
-# --- 3 份严格物理隔离的 V2 私有 HF 输出模型仓（绝不触碰 V1 20261127 仓） ---
-SMOLVLA_OUT_REPO = "yanshi-robotics/so101-smolvla-sort-en3-v2-96ep-20261130" #@param {{type:"string"}}
-PI05_OUT_REPO = "yanshi-robotics/so101-pi05-sort-en3-v2-96ep-20261130" #@param {{type:"string"}}
-GROOT_OUT_REPO = "yanshi-robotics/so101-groot-sort-en3-v2-96ep-20261130" #@param {{type:"string"}}
-PRIVATE_OUTPUT_REPO = True #@param {{type:"boolean"}}
+# --- 输出模型仓配置（必填：将 OUTPUT_HF_NAMESPACE 改为你自己的 HF 用户名或具写权限的组织名） ---
+# Hugging Face 默认 public（免费私有上限仅 100 GB，三模型全 10 档需 ~450-520 GB）；设 private 须显式声明并确认配额
+OUTPUT_HF_NAMESPACE = "<your-hf-user>" #@param {{type:"string"}}
+RUN_TAG = "so101-sort-en3-v2" #@param {{type:"string"}}
+SMOLVLA_OUT_REPO = "" #@param {{type:"string"}}  # 留空自动使用 {{OUTPUT_HF_NAMESPACE}}/{{RUN_TAG}}-smolvla
+PI05_OUT_REPO = "" #@param {{type:"string"}}     # 留空自动使用 {{OUTPUT_HF_NAMESPACE}}/{{RUN_TAG}}-pi05
+GROOT_OUT_REPO = "" #@param {{type:"string"}}    # 留空自动使用 {{OUTPUT_HF_NAMESPACE}}/{{RUN_TAG}}-groot
+PRIVATE_OUTPUT_REPO = False #@param {{type:"boolean"}}
+
+_out_ns = OUTPUT_HF_NAMESPACE.strip().strip("/")
+_run_tag = RUN_TAG.strip().strip("/") or "so101-sort-en3-v2"
+SMOLVLA_OUT_REPO = SMOLVLA_OUT_REPO.strip() or f"{{_out_ns}}/{{_run_tag}}-smolvla"
+PI05_OUT_REPO = PI05_OUT_REPO.strip() or f"{{_out_ns}}/{{_run_tag}}-pi05"
+GROOT_OUT_REPO = GROOT_OUT_REPO.strip() or f"{{_out_ns}}/{{_run_tag}}-groot"
 
 # --- 阶段开关与 80 GB 满载充分训练超参（全 10 档完整 U 曲线） ---
 RUN_STAGE_SMOLVLA = True #@param {{type:"boolean"}}
@@ -170,7 +180,7 @@ MAX_SMOKE_VRAM_GIB = 74.0 #@param {{type:"number"}}
 MAX_LOCAL_CKPTS = 2 #@param {{type:"integer"}}
 MIN_FREE_DISK_GB = 120.0 #@param {{type:"number"}}
 MOUNT_GOOGLE_DRIVE = True #@param {{type:"boolean"}}
-DRIVE_RUN_SUBDIR = "yanshi_vla_colab/20261130-sorting-v2-module-final" #@param {{type:"string"}}
+DRIVE_RUN_SUBDIR = "so101_vla_colab/v2_serial_run" #@param {{type:"string"}}
 MIRROR_WEIGHTS_TO_DRIVE = False #@param {{type:"boolean"}}
 PRUNE_LOCAL_CKPTS_BETWEEN_STAGES = True #@param {{type:"boolean"}}
 AUTO_UNASSIGN_AFTER_RUN = True #@param {{type:"boolean"}}
@@ -1188,12 +1198,57 @@ def run_v2_stage(
     state["stages"][stage_key] = rec
     save_status(state)
     return rec
+
+
+OUTPUT_PLACEHOLDER_TOKENS = (
+    "<your-hf-user>",
+    "<hf-org>",
+    "your-hf-user",
+    "your_hf_user",
+    "YYYYMMDD",
+    "202611xx",
+    "CHANGE_ME",
+)
+
+
+def validate_output_repo_namespace(repo_id: str, who: dict, *, stage_label: str = "") -> str:
+    """0-CU guard ensuring output repos never use placeholders or an org the active token cannot write to."""
+    rid = (repo_id or "").strip()
+    prefix = f"[{stage_label}] " if stage_label else ""
+    if "/" not in rid or rid.startswith("/") or rid.endswith("/"):
+        raise ValueError(
+            f"{prefix}输出模型仓格式无效：{rid!r}。请填写 '<你的HF用户名>/<模型仓名>'。"
+        )
+    owner, repo_name = rid.split("/", 1)
+    if not owner or not repo_name or "/" in repo_name:
+        raise ValueError(f"{prefix}输出模型仓格式无效：{rid!r}（仅允许单级 'owner/repo'）。")
+    for ph in OUTPUT_PLACEHOLDER_TOKENS:
+        if ph.lower() in rid.lower():
+            user_hint = (who or {}).get("name") or "<your-hf-username>"
+            raise ValueError(
+                f"{prefix}检测到占位符 {ph!r}（当前值：{rid!r}）。"
+                f"请先在 Cell 1 将 OUTPUT_HF_NAMESPACE 改为你自己的 HF 用户名（如 '{user_hint}'）！"
+            )
+    user_name = str((who or {}).get("name") or "").strip()
+    writable_orgs = {
+        str(o.get("name") or "").strip()
+        for o in ((who or {}).get("orgs") or [])
+        if o.get("name") and o.get("roleInOrg") in {"admin", "write", "contributor"}
+    }
+    writable = ({user_name} if user_name else set()) | writable_orgs
+    if writable and owner not in writable:
+        raise ValueError(
+            f"{prefix}当前 HF_TOKEN 账号 '{user_name}' 对命名空间 '{owner}' 无写权限"
+            f"（可写命名空间：{sorted(writable)}），已于 0-CU 阶段拦截以防误读他人仓或推仓报 403！"
+            f"请将 Cell 1 的 OUTPUT_HF_NAMESPACE 改为 '{user_name}'。"
+        )
+    return rid
 '''
         .replace("__EMBEDDED_SCRIPTS_B64__", embedded_b64_literal)
         .replace("__EMBEDDED_SCRIPTS_SHA256__", embedded_sha_literal)
     )
 
-    cell4_code = """#@title 4. 0-CU 鉴权、3 个门控基座协议预检与 V2 封版数据集完整体检
+    cell4_code = """#@title 4. 0-CU 鉴权、输出仓写权限校验、3 个门控基座预检与 V2 数据集完整体检
 import getpass
 import json
 import os
@@ -1210,14 +1265,26 @@ if not hf_token and IS_COLAB:
     except Exception:
         hf_token = ""
 if not hf_token:
-    hf_token = getpass.getpass("请输入具 yanshi-robotics 读写权限的 HF_TOKEN (不会明文显示): ").strip()
+    hf_token = getpass.getpass("请输入具写入权限的个人 HF_TOKEN (不会明文显示): ").strip()
 if not hf_token:
-    raise RuntimeError("HF_TOKEN 为空，无法访问私有封版数据集或上传模型权重！")
+    raise RuntimeError("HF_TOKEN 为空，无法通过门控基座校验或上传训练模型权重！")
 
 login(token=hf_token, add_to_git_credential=False)
 api = HfApi(token=hf_token)
 who = api.whoami()
 print(f"[HF 鉴权 PASS] user={who.get('name')} | orgs={[o.get('name') for o in who.get('orgs', [])]}")
+
+# 0-CU output repo placeholder & write-namespace guard (prevents external learners hitting 403 or reading another org's repo)
+_enabled_out_repos = []
+if RUN_STAGE_SMOLVLA:
+    _enabled_out_repos.append(("smolvla", SMOLVLA_OUT_REPO))
+if RUN_STAGE_PI05:
+    _enabled_out_repos.append(("pi05", PI05_OUT_REPO))
+if RUN_STAGE_GROOT:
+    _enabled_out_repos.append(("groot", GROOT_OUT_REPO))
+for _stage_k, _out_rid in _enabled_out_repos:
+    validate_output_repo_namespace(_out_rid, who, stage_label=_stage_k)
+    print(f"[输出仓归属 PASS:{_stage_k}] {_out_rid} (private={PRIVATE_OUTPUT_REPO})")
 
 # 0-CU 3-way gated model probe (fails in 1 second BEFORE burning any A100 CU)
 gated_models = []
@@ -1540,9 +1607,9 @@ try:
         "",
         '## Local Pullback Commands (`--exclude "checkpoints/*"`, Pure Inference Package)',
         "```bash",
-        f'hf download {SMOLVLA_OUT_REPO} --exclude "checkpoints/*" --local-dir M3-Trained-Models/vla/2026-11-30-smolvla-sort-en3-96ep-v2',
-        f'hf download {PI05_OUT_REPO} --exclude "checkpoints/*" --local-dir M3-Trained-Models/vla/2026-11-30-pi05-sort-en3-96ep-v2',
-        f'hf download {GROOT_OUT_REPO} --exclude "checkpoints/*" --local-dir M3-Trained-Models/vla/2026-11-30-groot-sort-en3-96ep-v2',
+        f'hf download {SMOLVLA_OUT_REPO} --exclude "checkpoints/*" --local-dir models/{_run_tag}-smolvla',
+        f'hf download {PI05_OUT_REPO} --exclude "checkpoints/*" --local-dir models/{_run_tag}-pi05',
+        f'hf download {GROOT_OUT_REPO} --exclude "checkpoints/*" --local-dir models/{_run_tag}-groot',
         "```",
     ])
     summary_md = "\\n".join(md_lines) + "\\n"
