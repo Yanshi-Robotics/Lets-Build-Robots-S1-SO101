@@ -1,29 +1,65 @@
-# Fixed evaluation plans (`dual-snack-sorting-v1`, `snack_bar_v1` & legacy `handover66`)
+# Fixed Evaluation Plans & V2 Unified 3-Model Offline Evaluator (schema v3)
 
 Run from the course repository root using `.venv` (Python 3.12). Preparation hashes policy packages and freezes trial tables without loading models or opening robot hardware.
 
-## 0. Unified 3-Model Offline `sort_dev` U-Curve & Counterfactual Language Probe (`eval_dev_and_probe.py`)
+## 0. Unified 3-Model Offline V2 Evaluator & Counterfactual Language Probe (`eval_dev_and_probe.py`, schema v3)
 
-Before putting any SmolVLA, π₀.₅, or GR00T N1.7 checkpoint on physical hardware, score all saved checkpoints on the independently rearranged `sort_dev` partition (`LeRobotDataset v3.0`, 18 episodes, 3 English tasks):
+Before putting any SmolVLA, π₀.₅, or GR00T N1.7 checkpoint on physical SO-101 hardware, score every saved checkpoint on the stratified V2 held-out dev split [`yanshi-robotics/so101-snack-sorting-v2-dev@v2.0.0`](https://huggingface.co/datasets/yanshi-robotics/so101-snack-sorting-v2-dev) (`LeRobotDataset v3.0`, 24 episodes — 8 per English prompt, 7,464 frames; 192 main eval frames across 10%–85% episode progress, 24 `frame 0` rest-departure frames, and 18 balanced carry-phase language-probe frames at 62.4%–62.7% progress):
 
 ```bash
-# Local sort_dev directory (auto-adapts Colab SmolVLA camera1/camera2 vs native top/wrist)
+# Local checkpoints + local dev root (auto-adapts camera1/camera2 vs native top/wrist)
 python VLA/evaluation/eval_dev_and_probe.py \
   --checkpoints-root outputs/smolvla/checkpoints \
-  --dev-root datasets/vla/dual_sorting/sort_dev \
+  --dev-root datasets/vla/snack_sorting_v2/dev \
+  --num-seeds 3 \
   --out-dir outputs/smolvla/eval
 
-# Directly from a private HF Hub sort_dev dataset (used inside Colab A100)
+# Stream DiskGuard-pruned Hub step tags one-by-one (zero SSD blowup on Colab / cloud)
 python VLA/evaluation/eval_dev_and_probe.py \
-  --checkpoints-root /content/work/outputs/stage2_pi05/checkpoints \
-  --dev-repo-id <org>/so101-dual-sort-en3-18ep-dev \
-  --dev-revision v1.0-sort-en3-18ep-dev \
-  --out-dir /content/work/outputs/stage2_pi05/eval
+  --hf-repo-id <your-hf-user>/so101-pi05-sort-v2 \
+  --stream-hub-tags \
+  --dev-repo-id yanshi-robotics/so101-snack-sorting-v2-dev \
+  --dev-revision v2.0.0 \
+  --bf16-inference \
+  --num-seeds 3 \
+  --out-dir outputs/pi05/eval
 ```
 
-- Computes overall, per-snack, and per-joint (including gripper) MAE/P90 (`deg`).
-- Runs a deterministic-seed (`--seed 42`) counterfactual language probe over the unified chunk tail **`[16:40]`** (valid for both GR00T `chunk_size=40` and SmolVLA/π₀.₅ `chunk_size=50`), flagging `language_gate_passed: true` when `tail_shoulder_pan_spread_deg >= 3.0°` or `mean_chunk_L1_divergence_left_vs_right_deg >= 3.0°`.
-- Outputs `dev_curve.json` and selects `best_by_dev_mae` strictly preferring language-gate-passing checkpoints.
+### Schema v3 Metrics, Streaming & Selective BF16
+
+- **Multi-horizon evaluation (`t0`, `t0_15`, `t0_40`)**: Evaluates single-step `t0` (`[0:1]`, retaining backward-compatible V1 top-level keys), **`t0_15`** (`[0:15]`, **primary checkpoint selection horizon** matching closed-loop execution cadence), and **`t0_40`** (`[0:40]`, common upper bound across GR00T `chunk_size=40` and SmolVLA/π₀.₅ `chunk_size=50`).
+- **Split physical units**: Reports 5-DOF arm joints (`j0–j4`: `shoulder_pan`, `shoulder_lift`, `elbow_flex`, `wrist_flex`, `wrist_roll`) as **`arm5_mae_deg`** (`°`) separately from the gripper (`j5`) as **`gripper_mae_pct`** (`%`), avoiding unit mixing.
+- **Additional E2/E4 diagnostics**: `frame 0` `rest_departure` slice (`h15_arm5_mae_deg`, `mean_departure_motion_deg`), `chunk_seam_metrics` (`H15`, `H25`, `H40`/`H50`), `K`-seed ODE variance (`--num-seeds 3`), and `pi05` discretized state OOD audit (`state_ood_neg1_frames`).
+- **Hub streaming (`--stream-hub-tags`)**: Queries numeric step tags (`002500`, `005000`, …) on `--hf-repo-id`, downloads only `checkpoints/<step>/pretrained_model` (excluding `training_state/`) into an ephemeral temp directory, evaluates it, and deletes the temp directory immediately — yielding complete 10-point U-curves even after DiskGuard v3 local pruning.
+- **Selective BF16 (`--bf16-inference`, `--check-bf16-parity`)**:
+  - For **`pi05`**, `--bf16-inference` calls `policy.model.paligemma_with_expert.to_bfloat16_for_selected_params("bfloat16")` (matching native `lerobot-rollout` BF16 behavior: casting transformer blocks while preserving action/time projections, vision tower, and layer norms in FP32) instead of a blanket `policy.to(torch.bfloat16)`.
+  - For other policy types (such as `groot`), `--bf16-inference` casts via `policy.to(dtype=torch.bfloat16)`.
+  - `--check-bf16-parity` deep-copies an FP32 checkpoint, applies the matching selective or full BF16 path under `torch.autocast(..., dtype=torch.bfloat16)`, and requires `arm5_mean_abs_diff_deg < 0.1°` for `parity_passed: true`.
+
+### Exact 3-Clause `_passes_all_gates` & Fallback Selection Rule
+
+`select_best_checkpoint()` evaluates `_passes_all_gates(record)` as a strict 3-clause conjunction:
+
+1. **`language_gate_passed == True`**: On 18 balanced carry-phase frames (`62.4%–62.7%` progress) over the unified tail `[16:40]` (`sort_en3`, `--min-lang-delta-deg 3.0`), requires **all** of:
+   - `all_pairs_and_passed`: every prompt pair (`LM`, `MR`, `LR`) satisfies `|Δpan| >= 3.0°` **or** `L1 >= 3.0°`;
+   - `pan_monotonic_strict`: strictly monotonic `shoulder_pan` across prompts (`pan_L > pan_M > pan_R`, matching SO-101 physical geometry, or strict reverse);
+   - `LR` separation (`tail_shoulder_pan_spread_deg >= 3.0°` **or** `L1_LR >= 3.0°`).
+2. **`do_nothing_gate_passed == True`**: At primary horizon `t0_15` (`h15`), **every single joint (`j0–j5`)** must beat the static Do-Nothing baseline (`mae_to_do_nothing_ratio[j] < 1.0`). If even 1 of 6 joints has ratio `>= 1.0`, the gate fails.
+3. **`state_ood_neg1_frames == 0`** (when non-`null`, i.e., `pi05` quantile-binned state): zero main or `frame 0` samples may trigger a `"-1"` out-of-distribution state token below `q01`.
+
+**Fallback selection rule**: Among checkpoints passing all 3 clauses, `select_best_checkpoint()` chooses the lowest `h15_arm5_mae_deg` (`best_passed_all_gates: true`). If **no** checkpoint satisfies all 3 clauses, it **never** silently marks a failing run as passing: it falls back to the lowest `h15_arm5_mae_deg` checkpoint and records `best_passed_all_gates: false` in `dev_curve.json`.
+
+### Observed V2 3-Model Diagnostics (Opposite `all_gates` Failure Modes)
+
+Evaluated on `yanshi-robotics/so101-snack-sorting-v2-dev@v2.0.0` (192 main frames, 24 `frame 0`, 18 carry-phase probe frames, 3 ODE seeds; physical SO-101 rollout status for all three V2 checkpoints: **[Pending User Physical Rollout]**):
+
+| Model (Selected Step) | `h15_arm5` (`°`) | `h15_grip` (`%`) | `do_nothing_gate` (Max Joint Ratio) | `state_ood` (`-1`) | `language_gate` (`pan_spread` / `L1_LR`) | `all_gates` & Root Reason |
+|---|---:|---:|---|---:|---|---|
+| **SmolVLA V2** (`017500`) | `4.067` | `6.765` | **PASS** (all 6 `< 1.0`, max `wrist_roll = 0.980`) | N/A | **PASS** (`17.002°` / `8.550°`, strict `L>M>R`) | **PASS** — only model passing all 3 clauses |
+| **π₀.₅ V2 Full-FT** (`027000`) | `3.705` | `6.115` | **PASS** (all 6 `< 1.0`, max `wrist_roll = 0.797`) | `0` (**PASS**) | **FAIL** (`2.156°` / `1.293°`, strict `L>M>R` but `< 3.0°`) | **FAIL (fallback)** — best kinematics & `0` OOD, but visual-cue dominance suppresses fixed-frame prompt override (`all_pairs_and_passed = false`) |
+| **GR00T N1.7 V2** (`012500`) | `5.561` | `7.438` | **FAIL** (5/6 `< 1.0`, **`wrist_roll = 1.530 >= 1.0`**) | N/A | **PASS** (`11.926°` / `4.130°`, strict `L>M>R`) | **FAIL (fallback)** — passes language gate on all 10 ckpts, but single-joint `wrist_roll` MAE (`6.785°`) exceeds `4.434°` Do-Nothing baseline (`1.415–1.732×` across `2.5k–25k`) |
+
+Notice why `π₀.₅ V2` and `GR00T N1.7 V2` failed `all_gates` for **exact opposite reasons**: `π₀.₅ V2 Full-FT` learned the sharpest joint trajectories (`h15_arm5 = 3.705°`, `wrist_roll ratio = 0.797`) and eliminated 100% of V1's state OOD tokens (`0 / 35,898`), yet its unfreezed visual pathway anchored so strongly to the frozen carry-phase image that counterfactual text swaps shifted `shoulder_pan` monotonically (`-6.376° > -7.126° > -8.532°`) by only `2.156° < 3.0°`. Conversely, `GR00T N1.7 V2` (frozen VLM/vision + trainable projector/diffusion) obeyed counterfactual language strongly across all 10 checkpoints (`11.926°` spread), yet failed the strict per-joint Do-Nothing gate solely on `wrist_roll` (`ratio = 1.530 >= 1.0`).
 
 ## 1. Current EP21 protocol: `snack_bar_v1` (48 matched trials / model)
 

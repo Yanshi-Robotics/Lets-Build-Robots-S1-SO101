@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.2.1] - 2026-12-03
+
+### Added
+
+- Add the complete V2 80 GB+ serial 3-model training wrappers (`VLA/training/run_smolvla_v2_train.py`, `run_pi05_v2_train.py`, `build_sorting_v2_notebook.py`) and generalized self-contained Colab template (`notebooks/vla_sorting_v2_serial_colab.ipynb`) with 0-CU Hugging Face namespace ownership guards, Watchdog v2, DiskGuard v3, and streaming Hub tag evaluation (`--stream-hub-tags`).
+- Add 4 CPU regression unit tests in `VLA/evaluation/test_eval_dev_and_probe.py` covering selective BF16 loading for `pi05`, `check_bf16_inference_parity()` selective BF16 + `torch.autocast` and `>= 0.1°` failure rejection, single-joint `wrist_roll` Do-Nothing gate failure with lowest-`h15_arm5_mae_deg` fallback, and strict-monotonic sub-threshold (`< 3.0°`) language-gate rejection.
+- Publish three clean pure-inference V2 VLA models (`Apache-2.0`, zero optimizer state) trained on `yanshi-robotics/so101-snack-sorting-v2-{train,train-pi05}@v2.0.0` (96 ep) and benchmarked on `so101-snack-sorting-v2-dev@v2.0.0` (24 ep, schema v3; physical SO-101 hardware rollouts remain `[Pending Physical Rollout]`):
+  - [`yanshi-robotics/so101-smolvla-snack-sorting-v2`](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v2) (`v2.0.0-best-step-017500`, `1.024 GiB`; `h15_arm5 4.067°`, `pan_spread 17.002°`, `all_gates PASS`).
+  - [`yanshi-robotics/so101-pi05-snack-sorting-v2`](https://huggingface.co/yanshi-robotics/so101-pi05-snack-sorting-v2) (`v2.0.0-best-step-027000`, `12.983 GiB`; `h15_arm5 3.705°`, `state_ood_neg1_frames 0`, `pan_spread 2.156° < 3.0°`, fallback selection).
+  - [`yanshi-robotics/so101-groot-snack-sorting-v2`](https://huggingface.co/yanshi-robotics/so101-groot-snack-sorting-v2) (`v2.0.0-best-step-012500`, `11.713 GiB`; `h15_arm5 5.561°`, `pan_spread 11.926°`, `wrist_roll` Do-Nothing ratio `1.530 >= 1.0`, fallback selection).
+
+### Fixed
+
+- Fix `--bf16-inference` and `check_bf16_inference_parity()` in `VLA/evaluation/eval_dev_and_probe.py` (and re-sync the SHA-256 embedded payload in `notebooks/vla_sorting_v2_serial_colab.ipynb`) to use `paligemma_with_expert.to_bfloat16_for_selected_params("bfloat16")` + `torch.autocast` for `pi05`, matching native `lerobot-rollout` BF16 behavior instead of blanket `policy.to(torch.bfloat16)`.
+
+### Changed
+
+- Upgrade `VLA/evaluation/README.md` to V2 schema v3 (`t0`/`t0_15`/`t0_40`, split `arm5_mae_deg` vs `gripper_mae_pct`, exact 3-clause `_passes_all_gates`, fallback rule, `--stream-hub-tags`, and opposite `π₀.₅` vs `GR00T N1.7` gate failure diagnostics).
+- Upgrade `VLA/README.md` with the complete V2 3-model offline comparison table, public dataset/model links, explicit `all_gates` breakdown, layered physical rollout boundary, and a concise VLA engineering reality check.
+- Sync `notebooks/README.md` to Season 1 `EP20–EP24` and the V2 80 GB serial training recipe, and update bilingual root READMEs (`README.md`, `docs/i18n/zh/README.md`) to showcase the three V2 public model releases.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added

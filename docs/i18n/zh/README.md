@@ -4,12 +4,12 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-2ea44f?style=flat-square)](../../../LICENSE)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776ab?style=flat-square)
 ![LeRobot 0.6.1](https://img.shields.io/badge/LeRobot-0.6.1-ffcc4d?style=flat-square)
-[![HF SmolVLA v1](https://img.shields.io/badge/HF_Model-SmolVLA_Sorting_v1-ff9d00?style=flat-square)](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v1)
+[![HF Models V2](https://img.shields.io/badge/HF_Models-Sorting_V2_3xVLA-ff9d00?style=flat-square)](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v2)
 
 <a href="../../../README.md"><img src="https://img.shields.io/badge/Language-English-2f81f7?style=flat-square" alt="English"></a>
 <a href="README.md"><img src="https://img.shields.io/badge/%E8%AF%AD%E8%A8%80-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-e67e22?style=flat-square" alt="简体中文"></a>
 
-《一起手搓机器人》第一季（LeRobot SO-101）统一开源主仓：涵盖装机、遥操、运动学、ACT、VLA 训练笔记本与 System 2/1/0 零掉臂安全部署框架。当前版本：[v0.2.0](../../../CHANGELOG.md)。
+《一起手搓机器人》第一季（LeRobot SO-101）统一开源主仓：涵盖装机、遥操、运动学、ACT、VLA 训练笔记本与 System 2/1/0 零掉臂安全部署框架。当前版本：[v0.2.1](../../../CHANGELOG.md)。
 
 ---
 
@@ -23,15 +23,21 @@
 
 ## 公开模型与 Colab 笔记本
 
-首个公开纯推理 VLA 权重已以 `Apache-2.0` 发布于 [yanshi-robotics/so101-smolvla-snack-sorting-v1](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v1)（`v1.0.0-best-step-015000`，`864.75 MiB`，零优化器状态）。18 条留出 `sort_dev` 离线评估实测联合 MAE `2.413°`、反事实语言 L1 `17.650°`（`PASS >= 3.0°`）；SO-101 真机实测已通过三品英文指令分拣定性验收。
+三款 V2 纯推理 VLA 权重已以 `Apache-2.0` 发布（零优化器状态），均在公开 96 条 V2 训练集（`so101-snack-sorting-v2-{train,train-pi05}@v2.0.0`）上微调，并在 24 条留出开发集 `so101-snack-sorting-v2-dev@v2.0.0` 完成 schema v3 离线横评（完整指标与 SHA-256 见 [VLA/README.md](../../../VLA/README.md)）：
 
-纯推理部署请使用官方 `lerobot-rollout`（切勿用 `lerobot-record` 代替纯策略推理），或结合本仓单句柄零掉臂 [System 2/1/0 安全回位框架](../../../VLA/rollout/README.md)：
+| 公开模型（`yanshi-robotics/...`） | 选优步数 / 体积 | `h15_arm5` / `pan_spread` | 离线门禁与真机状态 |
+|---|---|---|---|
+| [so101-smolvla-snack-sorting-v2](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v2) | `017500` · `1.024 GiB` | `4.067°` / `17.002°` | `all_gates PASS` · `[Pending Physical Rollout]` |
+| [so101-pi05-snack-sorting-v2](https://huggingface.co/yanshi-robotics/so101-pi05-snack-sorting-v2) | `027000` · `12.983 GiB` | `3.705°` / `2.156°` | `OOD 0`，`lang FAIL (<3°)` · `[Pending Physical Rollout]` |
+| [so101-groot-snack-sorting-v2](https://huggingface.co/yanshi-robotics/so101-groot-snack-sorting-v2) | `012500` · `11.713 GiB` | `5.561°` / `11.926°` | `lang PASS`，`wrist_roll DN 1.530` · `[Pending Physical Rollout]` |
+
+V1 基线 [so101-smolvla-snack-sorting-v1](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v1)（`v1.0.0-best-step-015000`）已通过 SO-101 真机定性验收。纯推理部署请使用官方 `lerobot-rollout`（切勿用 `lerobot-record`），或结合本仓单句柄零掉臂 [System 2/1/0 安全回位框架](../../../VLA/rollout/README.md)：
 
 ```bash
-lerobot-rollout --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=so101_follower --policy.path=yanshi-robotics/so101-smolvla-snack-sorting-v1 --policy.device=cuda --task="Put the brown macadamia snack into the left box." --duration_s=25
+lerobot-rollout --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=so101_follower --policy.path=yanshi-robotics/so101-smolvla-snack-sorting-v2 --policy.device=cuda --task="Put the brown macadamia snack into the left box." --duration_s=25
 ```
 
-SmolVLA、π₀.₅、GR00T N1.7 与三模型 A100 串行基准四套 Colab 笔记本见 [notebooks/README.md](../../../notebooks/README.md)（含一键 Open in Colab 徽章）。
+EP20–EP24 四套 Colab 模板（`SmolVLA`、`π₀.₅`、`GR00T N1.7` 与 V2 80 GB 三模型串行基准）见 [notebooks/README.md](../../../notebooks/README.md)（含一键 Open in Colab 徽章）。
 
 ---
 
