@@ -4,12 +4,12 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-2ea44f?style=flat-square)](LICENSE)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776ab?style=flat-square)
 ![LeRobot 0.6.1](https://img.shields.io/badge/LeRobot-0.6.1-ffcc4d?style=flat-square)
-[![HF SmolVLA v1](https://img.shields.io/badge/HF_Model-SmolVLA_Sorting_v1-ff9d00?style=flat-square)](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v1)
+[![HF Models V2](https://img.shields.io/badge/HF_Models-Sorting_V2_3xVLA-ff9d00?style=flat-square)](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v2)
 
 <a href="README.md"><img src="https://img.shields.io/badge/Language-English-2f81f7?style=flat-square" alt="English"></a>
 <a href="docs/i18n/zh/README.md"><img src="https://img.shields.io/badge/%E8%AF%AD%E8%A8%80-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-e67e22?style=flat-square" alt="简体中文"></a>
 
-Open-source course programs, Colab VLA training templates, and safe closed-loop rollout tools for Season 1 of *Let's Build Robots* on the LeRobot SO-101 arm. Release: [v0.2.0](CHANGELOG.md).
+Open-source course programs, Colab VLA training templates, and safe closed-loop rollout tools for Season 1 of *Let's Build Robots* on the LeRobot SO-101 arm. Release: [v0.2.1](CHANGELOG.md).
 
 ---
 
@@ -21,17 +21,23 @@ Maintained by [Jeff Liu](https://github.com/jeffliulab) in close collaboration w
 
 ---
 
-## Public Model & Colab Notebooks
+## Public Models & Colab Notebooks
 
-The first public pure-inference VLA checkpoint is published under `Apache-2.0` at [yanshi-robotics/so101-smolvla-snack-sorting-v1](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v1) (`v1.0.0-best-step-015000`, `864.75 MiB`, zero optimizer state). Offline validation on 18 held-out `sort_dev` episodes measured `2.413°` joint MAE and `17.650°` counterfactual language L1 (`PASS >= 3.0°`); physical SO-101 hardware rollouts passed qualitative acceptance across the three English snack-sorting prompts.
+Three pure-inference V2 VLA models (`Apache-2.0`, zero optimizer state) trained on `yanshi-robotics/so101-snack-sorting-v2-{train,train-pi05}@v2.0.0` (96 ep) and scored on `so101-snack-sorting-v2-dev@v2.0.0` (24 ep, schema v3; full metrics and SHA-256s in [VLA/README.md](VLA/README.md)):
 
-Run official rollout inference with `lerobot-rollout` (never `lerobot-record` for pure policy evaluation), or wrap it with our single-handle zero-drop [System 2/1/0 safe rollout](VLA/rollout/README.md):
+| Public Model (`yanshi-robotics/...`) | Best Step / Size | `h15_arm5` / `pan_spread` | Offline Gates & Physical Status |
+|---|---|---|---|
+| [so101-smolvla-snack-sorting-v2](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v2) | `017500` · `1.024 GiB` | `4.067°` / `17.002°` | `all_gates PASS` · `[Pending Physical Rollout]` |
+| [so101-pi05-snack-sorting-v2](https://huggingface.co/yanshi-robotics/so101-pi05-snack-sorting-v2) | `027000` · `12.983 GiB` | `3.705°` / `2.156°` | `OOD 0`, `lang FAIL (<3°)` · `[Pending Physical Rollout]` |
+| [so101-groot-snack-sorting-v2](https://huggingface.co/yanshi-robotics/so101-groot-snack-sorting-v2) | `012500` · `11.713 GiB` | `5.561°` / `11.926°` | `lang PASS`, `wrist_roll DN 1.530` · `[Pending Physical Rollout]` |
+
+The V1 baseline [so101-smolvla-snack-sorting-v1](https://huggingface.co/yanshi-robotics/so101-smolvla-snack-sorting-v1) (`v1.0.0-best-step-015000`) passed qualitative physical SO-101 acceptance. Run pure inference with `lerobot-rollout` (never `lerobot-record`), or wrap it with our single-handle zero-drop [System 2/1/0 safe rollout](VLA/rollout/README.md):
 
 ```bash
-lerobot-rollout --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=so101_follower --policy.path=yanshi-robotics/so101-smolvla-snack-sorting-v1 --policy.device=cuda --task="Put the brown macadamia snack into the left box." --duration_s=25
+lerobot-rollout --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=so101_follower --policy.path=yanshi-robotics/so101-smolvla-snack-sorting-v2 --policy.device=cuda --task="Put the brown macadamia snack into the left box." --duration_s=25
 ```
 
-Cloud training templates for SmolVLA, π₀.₅, GR00T N1.7, and the all-in-one serial A100 benchmark live in [notebooks/README.md](notebooks/README.md) with one-click Open-in-Colab badges.
+Cloud training templates for EP20–EP24 (`SmolVLA`, `π₀.₅`, `GR00T N1.7`, and the V2 serial 80 GB benchmark) live in [notebooks/README.md](notebooks/README.md) with one-click Open-in-Colab badges.
 
 ---
 

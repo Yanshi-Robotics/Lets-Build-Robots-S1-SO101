@@ -186,7 +186,13 @@ def load_policy_and_processors(
 
     policy.to(device)
     if bf16_inference:
-        policy.to(dtype=torch.bfloat16)
+        pwe = getattr(getattr(policy, "model", None), "paligemma_with_expert", None)
+        if ptype == "pi05" and pwe is not None and hasattr(pwe, "to_bfloat16_for_selected_params"):
+            # Match native `lerobot-rollout` BF16 for pi0.5: cast transformer blocks while keeping
+            # action/time projections, vision tower, and layernorms in FP32.
+            pwe.to_bfloat16_for_selected_params("bfloat16")
+        else:
+            policy.to(dtype=torch.bfloat16)
     policy.eval()
 
     pre_overrides: dict[str, Any] = {
@@ -794,9 +800,16 @@ def check_bf16_inference_parity(
     subset = samples[: max(1, min(max_samples, len(samples)))]
     fp32_chunks = [predict_chunk(policy, pre, post, s, camera_remap, seed=seed) for s in subset]
 
-    bf16_policy = copy.deepcopy(policy).to(dtype=torch.bfloat16)
+    bf16_policy = copy.deepcopy(policy)
+    pwe = getattr(getattr(bf16_policy, "model", None), "paligemma_with_expert", None)
+    if pwe is not None and hasattr(pwe, "to_bfloat16_for_selected_params"):
+        pwe.to_bfloat16_for_selected_params("bfloat16")
+    else:
+        bf16_policy = bf16_policy.to(dtype=torch.bfloat16)
     bf16_policy.eval()
-    bf16_chunks = [predict_chunk(bf16_policy, pre, post, s, camera_remap, seed=seed) for s in subset]
+    dev_type = "cuda" if torch.cuda.is_available() else "cpu"
+    with torch.autocast(device_type=dev_type, dtype=torch.bfloat16):
+        bf16_chunks = [predict_chunk(bf16_policy, pre, post, s, camera_remap, seed=seed) for s in subset]
     del bf16_policy
     if torch.cuda.is_available():
         torch.cuda.empty_cache()

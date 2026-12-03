@@ -400,3 +400,257 @@ class TestEvalDevAndProbe(TestCase):
             )
         self.assertTrue(res_dual["language_probe"]["language_gate_passed"])
         self.assertGreaterEqual(res_dual["language_probe"]["mean_same_snack_sort_vs_serve_L1_deg"], 5.0)
+
+    def test_load_policy_pi05_bf16_uses_selective_params(self):
+        class _FakePWE:
+            def __init__(self):
+                self.selective_calls: list[str] = []
+
+            def to_bfloat16_for_selected_params(self, dtype_name: str):
+                self.selective_calls.append(dtype_name)
+
+        class _FakePI05Policy:
+            def __init__(self):
+                self.config = SimpleNamespace()
+                self.model = SimpleNamespace(paligemma_with_expert=_FakePWE())
+                self.to_calls: list[tuple[tuple, dict]] = []
+                self.eval_called = False
+
+            def to(self, *args, **kwargs):
+                self.to_calls.append((args, kwargs))
+                return self
+
+            def eval(self):
+                self.eval_called = True
+                return self
+
+        fake_policy = _FakePI05Policy()
+        fake_pre = SimpleNamespace(name="pre")
+        fake_post = SimpleNamespace(name="post")
+
+        with tempfile.TemporaryDirectory() as td:
+            ckpt_dir = Path(td)
+            (ckpt_dir / "config.json").write_text(
+                json.dumps(
+                    {
+                        "type": "pi05",
+                        "input_features": {
+                            "observation.images.top": {"type": "VISUAL"},
+                            "observation.images.wrist": {"type": "VISUAL"},
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with (
+                mock.patch(
+                    "lerobot.policies.pi05.modeling_pi05.PI05Policy.from_pretrained",
+                    return_value=fake_policy,
+                ),
+                mock.patch(
+                    "lerobot.policies.factory.make_pre_post_processors",
+                    return_value=(fake_pre, fake_post),
+                ),
+            ):
+                pol, pre, post, ptype, remap = mod.load_policy_and_processors(
+                    ckpt_dir, "cpu", bf16_inference=True
+                )
+
+        self.assertIs(pol, fake_policy)
+        self.assertIs(pre, fake_pre)
+        self.assertIs(post, fake_post)
+        self.assertEqual(ptype, "pi05")
+        self.assertEqual(remap, {})
+        self.assertTrue(fake_policy.eval_called)
+        self.assertEqual(fake_policy.model.paligemma_with_expert.selective_calls, ["bfloat16"])
+        self.assertEqual(fake_policy.to_calls, [(("cpu",), {})])
+        self.assertFalse(
+            any(
+                (torch.bfloat16 in args) or (kwargs.get("dtype") == torch.bfloat16)
+                for args, kwargs in fake_policy.to_calls
+            )
+        )
+
+    def test_bf16_parity_uses_selective_params_and_autocast(self):
+        samples = _make_dummy_samples(mod.THREE_EN_SORT_PROMPTS, n=4, with_multi_gt=True)
+
+        def _run_parity(delta_arm5: float):
+            selective_calls: list[str] = []
+            blanket_to_calls: list[tuple[tuple, dict]] = []
+            autocast_states: list[bool] = []
+
+            class _SelectivePWE:
+                def __init__(self):
+                    self.bf16_active = False
+
+                def to_bfloat16_for_selected_params(self, dtype_name: str):
+                    selective_calls.append(dtype_name)
+                    self.bf16_active = True
+
+            class _SelectivePI05Policy:
+                def __init__(self):
+                    self.model = SimpleNamespace(paligemma_with_expert=_SelectivePWE())
+
+                def to(self, *args, **kwargs):
+                    blanket_to_calls.append((args, kwargs))
+                    return self
+
+                def eval(self):
+                    return self
+
+                def reset(self):
+                    pass
+
+                def predict_action_chunk(self, batch):
+                    out = torch.zeros((1, 40, 6), dtype=torch.float32)
+                    if self.model.paligemma_with_expert.bf16_active:
+                        autocast_states.append(torch.is_autocast_enabled("cpu"))
+                        out[:, :, :5] = delta_arm5
+                    return out
+
+            with (
+                mock.patch.object(torch.cuda, "is_available", return_value=False),
+                mock.patch.object(torch, "autocast", wraps=torch.autocast) as autocast_spy,
+            ):
+                res = mod.check_bf16_inference_parity(
+                    _SelectivePI05Policy(),
+                    lambda x: x,
+                    lambda x: x,
+                    samples,
+                    {},
+                    max_samples=2,
+                )
+            return res, selective_calls, blanket_to_calls, autocast_states, autocast_spy
+
+        res_ok, sel_ok, to_ok, ac_ok, spy_ok = _run_parity(0.02)
+        self.assertEqual(sel_ok, ["bfloat16"])
+        self.assertEqual(to_ok, [])
+        spy_ok.assert_called_once_with(device_type="cpu", dtype=torch.bfloat16)
+        self.assertEqual(ac_ok, [True, True])
+        self.assertAlmostEqual(res_ok["arm5_mean_abs_diff_deg"], 0.02, places=4)
+        self.assertTrue(res_ok["parity_passed"])
+
+        res_edge, sel_edge, to_edge, ac_edge, spy_edge = _run_parity(0.10)
+        self.assertEqual(sel_edge, ["bfloat16"])
+        self.assertEqual(to_edge, [])
+        spy_edge.assert_called_once_with(device_type="cpu", dtype=torch.bfloat16)
+        self.assertEqual(ac_edge, [True, True])
+        self.assertAlmostEqual(res_edge["arm5_mean_abs_diff_deg"], 0.10, places=4)
+        self.assertFalse(res_edge["parity_passed"])
+
+        res_fail, _, _, _, _ = _run_parity(0.25)
+        self.assertGreaterEqual(res_fail["arm5_mean_abs_diff_deg"], 0.1)
+        self.assertFalse(res_fail["parity_passed"])
+
+    def test_do_nothing_gate_single_joint_failure_end_to_end(self):
+        samples = _make_dummy_samples(mod.THREE_EN_SORT_PROMPTS, n=6, with_multi_gt=True)
+
+        # Direct _compute_horizon_metrics check: 5/6 joints < 1.0, wrist_roll (index 4) = 1.53 >= 1.0.
+        direct_chunks = []
+        for _ in samples:
+            ch = np.zeros((40, 6), dtype=np.float32)
+            ch[:, :4] = 8.0   # MAE 2.0 vs Do-Nothing 10.0 -> ratio 0.20
+            ch[:, 4] = 25.3   # MAE 15.3 vs Do-Nothing 10.0 -> ratio 1.53 >= 1.0
+            ch[:, 5] = 15.0   # MAE 5.0 vs Do-Nothing 20.0 -> ratio 0.25
+            direct_chunks.append(ch)
+        h15_direct = mod._compute_horizon_metrics(direct_chunks, samples, horizon=15)
+        self.assertFalse(h15_direct["do_nothing_gate_passed"])
+        self.assertEqual(h15_direct["mae_to_do_nothing_ratio"], [0.2, 0.2, 0.2, 0.2, 1.53, 0.25])
+        self.assertEqual(sum(r < 1.0 for r in h15_direct["mae_to_do_nothing_ratio"]), 5)
+        self.assertGreaterEqual(h15_direct["mae_to_do_nothing_ratio"][4], 1.0)
+
+        # End-to-end evaluate_checkpoint + select_best_checkpoint fallback to lowest h15_arm5_mae_deg.
+        def _make_wrist_roll_fail_policy(arm03_err: float, wrist_roll_err: float):
+            class _WristRollFailPolicy:
+                def reset(self):
+                    pass
+
+                def predict_action_chunk(self, batch):
+                    task = batch["task"]
+                    out = torch.zeros((1, 40, 6), dtype=torch.float32)
+                    out[:, :, :4] = 10.0 - arm03_err
+                    out[:, :, 4] = 10.0 + wrist_roll_err  # ratio >= 1.0 on wrist_roll only
+                    out[:, :, 5] = 15.0                   # ratio 0.25 on gripper
+                    if "left" in task:
+                        out[:, 16:40, 0] = 12.0
+                    elif "middle" in task:
+                        out[:, 16:40, 0] = 0.0
+                    elif "right" in task:
+                        out[:, 16:40, 0] = -14.0
+                    return out
+
+            return _WristRollFailPolicy()
+
+        with mock.patch.object(
+            mod,
+            "load_policy_and_processors",
+            return_value=(_make_wrist_roll_fail_policy(2.0, 15.3), lambda x: x, lambda x: x, "groot", {}),
+        ):
+            res_12500 = mod.evaluate_checkpoint(
+                Path("/tmp/groot_012500"), samples, "cpu", probe_samples=samples[:3]
+            )
+            res_12500["step"] = 12500
+
+        with mock.patch.object(
+            mod,
+            "load_policy_and_processors",
+            return_value=(_make_wrist_roll_fail_policy(3.5, 16.0), lambda x: x, lambda x: x, "groot", {}),
+        ):
+            res_15000 = mod.evaluate_checkpoint(
+                Path("/tmp/groot_015000"), samples, "cpu", probe_samples=samples[:3]
+            )
+            res_15000["step"] = 15000
+
+        for res in (res_12500, res_15000):
+            self.assertTrue(res["language_probe"]["language_gate_passed"])
+            self.assertFalse(res["do_nothing_gate_passed"])
+            ratios = res["mae_to_do_nothing_ratio"]
+            self.assertEqual(len(ratios), 6)
+            self.assertEqual(sum(r < 1.0 for r in ratios), 5)
+            self.assertGreaterEqual(ratios[4], 1.0)
+
+        best, all_gates = mod.select_best_checkpoint([res_15000, res_12500])
+        self.assertFalse(all_gates)
+        self.assertEqual(best["step"], 12500)
+        self.assertLess(best["h15_arm5_mae_deg"], res_15000["h15_arm5_mae_deg"])
+
+    def test_language_gate_all_pairs_and_strict_failure(self):
+        samples = _make_dummy_samples(mod.THREE_EN_SORT_PROMPTS, n=6, with_multi_gt=True)
+
+        class _WeakMonotonicPolicy:
+            def reset(self):
+                pass
+
+            def predict_action_chunk(self, batch):
+                task = batch["task"]
+                out = torch.zeros((1, 50, 6), dtype=torch.float32)
+                out[:, :, :5] = 9.0
+                out[:, :, 5] = 18.0
+                # Strictly monotonic L > M > R, but pan_spread = 2.156 deg < 3.0 deg and L1_LR < 3.0 deg.
+                if "left" in task:
+                    out[:, 16:40, 0] = -6.376
+                elif "middle" in task:
+                    out[:, 16:40, 0] = -7.126
+                elif "right" in task:
+                    out[:, 16:40, 0] = -8.532
+                return out
+
+        with mock.patch.object(
+            mod,
+            "load_policy_and_processors",
+            return_value=(_WeakMonotonicPolicy(), lambda x: x, lambda x: x, "pi05", {}),
+        ):
+            res = mod.evaluate_checkpoint(Path("/tmp/pi05_weak_lang"), samples, "cpu", probe_samples=samples[:3])
+
+        lp = res["language_probe"]
+        self.assertTrue(lp["pan_monotonic_strict"])
+        self.assertTrue(lp["pan_physical_left_gt_mid_gt_right"])
+        self.assertAlmostEqual(lp["tail_shoulder_pan_spread_deg"], 2.156, places=3)
+        self.assertLess(lp["tail_shoulder_pan_spread_deg"], 3.0)
+        self.assertLess(lp["mean_chunk_L1_divergence_left_vs_right_deg"], 3.0)
+        self.assertFalse(lp["all_pairs_and_passed"])
+        self.assertFalse(lp["language_gate_passed"])
+        self.assertTrue(all(v is False for v in lp["pairwise_passed"].values()))
+        best, all_gates = mod.select_best_checkpoint([res])
+        self.assertIs(best, res)
+        self.assertFalse(all_gates)
