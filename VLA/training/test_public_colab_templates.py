@@ -85,3 +85,71 @@ class TestPublicColabTemplates(TestCase):
 
                 # Local pullback commands always exclude training checkpoints
                 self.assertIn('--exclude "checkpoints/*"', full_text)
+
+                # All 4 notebooks enforce V2 Watchdog v2, DiskGuard v3, schema v3 streaming eval, and zero lerobot-record
+                self.assertIn("upload_idle_sec: float = 1800.0", full_text)
+                self.assertIn("scheduler_state.json", full_text)
+                self.assertIn("--stream-hub-tags", full_text)
+                self.assertIn("--dataset.return_uint8=true", full_text)
+                self.assertNotIn("lerobot-record", full_text)
+
+    def test_standalone_templates_embed_canonical_v2_scripts_and_clean_headers(self):
+        import base64
+        import gzip
+        import hashlib
+
+        expected_embeds = {
+            "smolvla_so101_train_template.ipynb": {
+                "run_smolvla_v2_train.py": REPO_ROOT / "VLA" / "training" / "run_smolvla_v2_train.py",
+                "eval_dev_and_probe.py": REPO_ROOT / "VLA" / "evaluation" / "eval_dev_and_probe.py",
+            },
+            "pi05_so101_colab_template.ipynb": {
+                "run_pi05_v2_train.py": REPO_ROOT / "VLA" / "training" / "run_pi05_v2_train.py",
+                "eval_dev_and_probe.py": REPO_ROOT / "VLA" / "evaluation" / "eval_dev_and_probe.py",
+            },
+            "groot_n17_so101_colab_template.ipynb": {
+                "eval_dev_and_probe.py": REPO_ROOT / "VLA" / "evaluation" / "eval_dev_and_probe.py",
+            },
+        }
+        for name, sources in expected_embeds.items():
+            with self.subTest(notebook=name):
+                nb = json.loads((NOTEBOOKS_DIR / name).read_text(encoding="utf-8"))
+                header = "".join(nb["cells"][0]["source"])
+                self.assertIn("EP20", header)
+                self.assertNotIn("EP19", header)
+                self.assertNotIn("EP21", header)
+                self.assertNotIn("72 条", header)
+
+                cell3_src = "".join(nb["cells"][3]["source"])
+                ns: dict = {}
+                for node in ast.parse(cell3_src).body:
+                    if isinstance(node, ast.Assign):
+                        for tgt in node.targets:
+                            if isinstance(tgt, ast.Name) and tgt.id in {"EMBEDDED_SCRIPTS_B64", "EMBEDDED_SCRIPTS_SHA256"}:
+                                exec(compile(ast.Module(body=[node], type_ignores=[]), "<cell3>", "exec"), {}, ns)
+                self.assertEqual(set(ns["EMBEDDED_SCRIPTS_B64"].keys()), set(sources.keys()))
+                for script_name, canonical_path in sources.items():
+                    raw = gzip.decompress(base64.b64decode(ns["EMBEDDED_SCRIPTS_B64"][script_name].encode("ascii")))
+                    self.assertEqual(hashlib.sha256(raw).hexdigest(), ns["EMBEDDED_SCRIPTS_SHA256"][script_name])
+                    self.assertEqual(raw, canonical_path.read_bytes())
+
+                full_text = "\n".join("".join(c["source"]) for c in nb["cells"])
+                self.assertIn("lerobot-rollout", full_text)
+                self.assertIn("--strategy.type=base", full_text)
+                self.assertNotIn("--strategy.type=episodic", full_text)
+                self.assertIn("TARGET_SAMPLE_STEPS", full_text)
+                self.assertIn("already_trained", full_text)
+                self.assertIn("copy_best_to", full_text)
+                if name == "smolvla_so101_train_template.ipynb":
+                    self.assertIn("SMOLVLA_V2_SCRIPT", full_text)
+                    self.assertIn("--policy.use_amp=false", full_text)
+                    self.assertIn("--duration=45", full_text)
+                    self.assertIn("--rename_map=", full_text)
+                elif name == "pi05_so101_colab_template.ipynb":
+                    self.assertIn("PI05_V2_SCRIPT", full_text)
+                    self.assertIn("--pi05-freeze-vocab", full_text)
+                    self.assertIn("--pi05-mask-action-pad", full_text)
+                elif name == "groot_n17_so101_colab_template.ipynb":
+                    self.assertIn("--policy.tune_vlln=true", full_text)
+                    self.assertIn("--policy.use_flash_attention=false", full_text)
+                    self.assertIn("--check-bf16-parity", full_text)

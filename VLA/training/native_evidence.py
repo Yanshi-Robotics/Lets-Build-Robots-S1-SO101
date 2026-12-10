@@ -4,14 +4,27 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
+import json
 import re
 import time
 from pathlib import Path
 
 if __package__:
-    from .preparation_common import file_sha256, handover_training_identity, read_json, write_new_json
+    from .preparation_common import (
+        file_sha256,
+        handover_training_identity,
+        read_json,
+        resolve_provenance_parent,
+        write_new_json,
+    )
 else:
-    from preparation_common import file_sha256, handover_training_identity, read_json, write_new_json
+    from preparation_common import (
+        file_sha256,
+        handover_training_identity,
+        read_json,
+        resolve_provenance_parent,
+        write_new_json,
+    )
 
 
 def resolved(value, cwd):
@@ -33,6 +46,37 @@ def configuration(cfg, cwd):
     }
 
 
+def _checkpoint_weight_evidence(package: Path) -> tuple[list[Path], str]:
+    """Return all weight files and a content digest for single or sharded safetensors checkpoints."""
+    single = package / "model.safetensors"
+    if single.is_file():
+        return [single], file_sha256(single)
+    index = package / "model.safetensors.index.json"
+    if index.is_file():
+        weight_map = read_json(index).get("weight_map")
+        if not isinstance(weight_map, dict) or not weight_map:
+            raise ValueError("Missing, empty or pre-existing native checkpoint evidence")
+        shard_names = sorted({str(name) for name in weight_map.values()})
+        shards: list[Path] = []
+        stamps: list[list[str]] = [[index.name, file_sha256(index)]]
+        for name in shard_names:
+            rel = Path(name)
+            if rel.is_absolute() or ".." in rel.parts:
+                raise ValueError("Missing, empty or pre-existing native checkpoint evidence")
+            shard_path = package / rel
+            if (
+                not shard_path.is_file()
+                or not shard_path.resolve().is_relative_to(package.resolve())
+                or shard_path.stat().st_size == 0
+            ):
+                raise ValueError("Missing, empty or pre-existing native checkpoint evidence")
+            shards.append(shard_path)
+            stamps.append([rel.as_posix(), file_sha256(shard_path)])
+        digest = hashlib.sha256(json.dumps(stamps, ensure_ascii=False).encode("utf-8")).hexdigest()
+        return [index, *shards], digest
+    raise ValueError("Missing, empty or pre-existing native checkpoint evidence")
+
+
 def begin(config, receipt):
     cwd = Path.cwd()
     data = read_json(config)
@@ -40,7 +84,10 @@ def begin(config, receipt):
     output, root = Path(settings["output"]), Path(settings["root"])
     if data.get("resume") or output.exists() or Path(str(output) + ".log").exists():
         raise ValueError("Register a fresh formal run before starting the trainer")
-    if settings["repo_id"] != read_json(root.parent / "source-manifest.json")["train_repo_id"]:
+    prov_parent, _, _ = resolve_provenance_parent(root)
+    manifest = read_json(prov_parent / "source-manifest.json")
+    identities = {manifest[key] for key in ("train_repo_id", "training_repo_id") if key in manifest}
+    if settings["repo_id"] not in identities:
         raise ValueError("The dataset ID must match the selected export")
     evidence = {"schema": 1, "cwd": str(cwd), "config": str(config.resolve()),
                 "config_sha256": file_sha256(config), "configuration": settings,
@@ -125,13 +172,19 @@ def checkpoint_evidence(package, train_root, receipt, log, length):
             prior_steps.update(int(v) for v in re.findall(r"\bCheckpoint policy after step (\d+)\s*$", section, re.M))
     if not started_training or step not in prior_steps or not matches(read_json(saved), prior_steps):
         raise ValueError("Missing matching native configuration or checkpoint save")
-    files = [saved, package / "model.safetensors", state / "training_step.json",
-             state / "optimizer_state.safetensors", state / "optimizer_param_groups.json", state / "rng_state.safetensors"]
+    weight_files, weight_digest = _checkpoint_weight_evidence(package)
+    state_files = [
+        state / "training_step.json",
+        state / "optimizer_state.safetensors",
+        state / "optimizer_param_groups.json",
+        state / "rng_state.safetensors",
+    ]
+    files = [saved, *weight_files, *state_files]
     if any(not path.is_file() or path.stat().st_size == 0 or path.stat().st_mtime_ns < started["registered_ns"] for path in files):
         raise ValueError("Missing, empty or pre-existing native checkpoint evidence")
-    return identity | {"checkpoint_sha256": file_sha256(files[1]), "train_config_sha256": file_sha256(saved),
+    return identity | {"checkpoint_sha256": weight_digest, "train_config_sha256": file_sha256(saved),
                        "checkpoint_step": step, "training_updates": step,
-                       "log_sha256": hashlib.sha256(recorded).hexdigest(), "state_hashes": {p.name: file_sha256(p) for p in files[2:]}}
+                       "log_sha256": hashlib.sha256(recorded).hexdigest(), "state_hashes": {p.name: file_sha256(p) for p in state_files}}
 
 
 def finish(package, receipt, log):
