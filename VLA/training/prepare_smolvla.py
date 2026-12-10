@@ -66,6 +66,8 @@ def prepare(
     from lerobot.configs import FeatureType
     if steps < 1 or batch < 1:
         raise ValueError("Steps and batch size must be positive")
+    if save_freq is not None and save_freq < 1:
+        raise ValueError("save_freq must be positive")
     base = Path(base).resolve()
     root = Path(root).resolve()
     for name in ("config.json", "model.safetensors"):
@@ -82,7 +84,7 @@ def prepare(
             values = stats.get(key, {}).get(statistic, [])
             if len(values) != 6 or not all(math.isfinite(float(v)) for v in values):
                 raise ValueError(f"Expected six finite training statistics: {key}/{statistic}")
-    from preparation_common import dataset_contract, photometric_image_transforms
+    from preparation_common import V3_PROTOCOLS, dataset_contract, photometric_image_transforms
     contract = dataset_contract(
         root,
         recording_config=recording_config,
@@ -116,8 +118,8 @@ def prepare(
         if not (vlm / "config.json").is_file() or not (vlm / "tokenizer_config.json").is_file():
             raise ValueError("Missing local VLM configuration/tokenizer assets")
         cfg.vlm_model_name = str(vlm)
-    if steps != 50 and contract.get("protocol") not in {"handover-v3", "snack-bar-v1", "dual-snack-sorting-sort-v1", "dual-snack-sorting-v1"} and info["total_episodes"] != 120:
-        raise ValueError("Formal EP19 training requires a verified course selection or the legacy 120-episode training set")
+    if steps != 50 and contract.get("protocol") not in V3_PROTOCOLS and info["total_episodes"] != 120:
+        raise ValueError("Formal VLA training requires a verified course selection or the legacy 120-episode training set")
     cfg.freeze_vision_encoder = True
     cfg.train_expert_only = True
     cfg.train_state_proj = True
@@ -159,7 +161,12 @@ def main():
     p.add_argument("--config", type=Path, required=True)
     p.add_argument("--steps", type=int, default=20000)
     p.add_argument("--batch", type=int, default=16)
-    p.add_argument("--save-freq", type=int, default=None)
+    p.add_argument(
+        "--save-freq",
+        type=int,
+        default=None,
+        help="Checkpoint save interval (CLI defaults to 50 for smoke, else max(1, steps // 10) for ~10 checkpoints)",
+    )
     p.add_argument("--vlm", type=Path)
     p.add_argument("--local-processor-base", type=Path, help="Derived base with a local tokenizer for native lerobot-train")
     p.add_argument("--recording-config", type=Path, required=True, help="EP17 source record for units and provenance")
@@ -168,6 +175,7 @@ def main():
     a = p.parse_args()
     if a.config.exists() or a.output_dir.exists():
         raise ValueError("Use new config and output paths; do not overwrite")
+    resolved_cli_save_freq = a.save_freq if a.save_freq is not None else (50 if a.steps == 50 else max(1, a.steps // 10))
     cfg = prepare(
         a.base,
         a.repo_id,
@@ -177,7 +185,7 @@ def main():
         a.batch,
         a.vlm,
         a.recording_config,
-        save_freq=a.save_freq,
+        save_freq=resolved_cli_save_freq,
         allow_single_task_ablation=a.allow_single_task_ablation,
         allow_undertrained=a.allow_undertrained,
     )

@@ -16,11 +16,12 @@ DUAL_SORT_ONLY_TASKS = {row["instruction"] for row in _DUAL_ROWS if row["mode"] 
 DUAL_SORTING_TASKS = {row["instruction"] for row in _DUAL_ROWS}
 DUAL_ABLATION_TASKS = {row["ablation_unified_instruction"] for row in _DUAL_ROWS if row.get("ablation_unified_instruction")}
 ALL_TASKS = TASKS | SNACK_BAR_TASKS | DUAL_SORTING_TASKS
-V3_PROTOCOLS = {"handover-v3", "snack-bar-v1", "dual-snack-sorting-sort-v1", "dual-snack-sorting-v1"}
+V3_PROTOCOLS = {"handover-v3", "snack-bar-v1", "snack-sorting-v1", "dual-snack-sorting-sort-v1", "dual-snack-sorting-v1"}
 PROTOCOL_TASKS = {
     "handover-v2": TASKS,
     "handover-v3": TASKS,
     "snack-bar-v1": SNACK_BAR_TASKS,
+    "snack-sorting-v1": DUAL_SORT_ONLY_TASKS,
     "dual-snack-sorting-sort-v1": DUAL_SORT_ONLY_TASKS,
     "dual-snack-sorting-v1": DUAL_SORTING_TASKS,
 }
@@ -28,16 +29,19 @@ PROTOCOL_MIN_TASKS = {
     "handover-v2": 3,
     "handover-v3": 3,
     "snack-bar-v1": 3,
+    "snack-sorting-v1": 3,
     "dual-snack-sorting-sort-v1": 3,
     "dual-snack-sorting-v1": 6,
 }
 PROTOCOL_TRAIN_DIRS = {
     "snack-bar-v1": "bar_train",
+    "snack-sorting-v1": "sort_train",
     "dual-snack-sorting-sort-v1": "sort_train",
     "dual-snack-sorting-v1": "dual_train",
 }
 PROTOCOL_DEV_DIRS = {
     "snack-bar-v1": "bar_dev",
+    "snack-sorting-v1": "sort_dev",
     "dual-snack-sorting-sort-v1": "sort_dev",
     "dual-snack-sorting-v1": "dual_dev",
 }
@@ -262,7 +266,7 @@ def dataset_contract(
                 f"found {len(tasks)}: {tasks}"
             )
         allowed_task_set = PROTOCOL_TASKS[proto_id]
-        if allow_single_task_ablation and proto_id.startswith("dual-snack-sorting"):
+        if allow_single_task_ablation and (proto_id == "snack-sorting-v1" or proto_id.startswith("dual-snack-sorting")):
             allowed_task_set = allowed_task_set | DUAL_ABLATION_TASKS
         if not tasks or not set(tasks).issubset(allowed_task_set):
             raise ValueError(f"Dataset task metadata differs from protocol {proto_id} instructions: {tasks}")

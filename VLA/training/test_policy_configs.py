@@ -341,6 +341,112 @@ class ConfigTests(unittest.TestCase):
         self.assertFalse(cfg["wandb"]["enable"])
         self.assertEqual(cfg["policy"]["pretrained_revision"], "5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6")
 
+    def test_snack_sorting_v1_protocol_registration_and_policy_flags(self):
+        from preparation_common import (
+            DUAL_SORT_ONLY_TASKS,
+            PROTOCOL_DEV_DIRS,
+            PROTOCOL_MIN_TASKS,
+            PROTOCOL_TASKS,
+            PROTOCOL_TRAIN_DIRS,
+            V3_PROTOCOLS,
+        )
+        import train as train_mod
+
+        self.assertIn("snack-sorting-v1", V3_PROTOCOLS)
+        self.assertEqual(PROTOCOL_TASKS["snack-sorting-v1"], DUAL_SORT_ONLY_TASKS)
+        self.assertEqual(PROTOCOL_MIN_TASKS["snack-sorting-v1"], 3)
+        self.assertEqual(PROTOCOL_TRAIN_DIRS["snack-sorting-v1"], "sort_train")
+        self.assertEqual(PROTOCOL_DEV_DIRS["snack-sorting-v1"], "sort_dev")
+
+        # Build a synthetic snack-sorting-v1 dataset in sort_train with 96 episodes (non-120!)
+        sort_root = self.home / "sort_export/sort_train"
+        features = {k: {"dtype": "float32", "shape": [6], "names": JOINT_FIELDS} for k in ("observation.state", "action")}
+        features.update({"observation.images." + k: {"dtype": "video", "shape": [480, 640, 3], "names": ["height", "width", "channels"]} for k in ("top", "wrist")})
+        dump(sort_root / "meta/info.json", {"codebase_version": "v3.0", "features": features, "fps": 30, "robot_type": "so101_follower", "total_episodes": 96, "total_frames": 28434, "total_tasks": 3})
+        dump(sort_root / "meta/stats.json", {key: {"mean": [0.] * 6, "std": [1.] * 6, "min": [-2.] * 6, "max": [2.] * 6, "q01": [-1.] * 6, "q99": [1.] * 6} for key in ("observation.state", "action")})
+        pd.DataFrame({"task_index": [0, 1, 2]}, index=sorted(DUAL_SORT_ONLY_TASKS)).to_parquet(sort_root / "meta/tasks.parquet")
+        dump(sort_root.parent / "source-manifest.json", {"protocol": "snack-sorting-v1", "train_repo_id": "local/sort_train"})
+        dump(sort_root.parent / "episode-map.json", {"recordingProtocol": "snack-sorting-v1", "recordingConvention": {"use_degrees": True, "gripper_scale": "0-100"}, "recordingCameraConvention": self.camera_convention, "sourceMetadataHashes": [], "episodeMap": []})
+
+        # Mock check_handover_membership & checked_partition_digest so pure-CPU config prep verifies protocol gating
+        sort_rec = self.home / "sort_recording.json"
+        rec_data = json.loads(self.recording.read_text(encoding="utf-8"))
+        rec_data["dataset"]["single_task"] = sorted(DUAL_SORT_ONLY_TASKS)[0]
+        rec_data["dataset"]["root"] = str(self.raw)
+        rec_data["dataset"]["repo_id"] = "local/sort_mahua"
+        dump(sort_rec, rec_data)
+        dump(sort_root.parent / "episode-map.json", {
+            "recordingProtocol": "snack-sorting-v1",
+            "recordingConvention": {"use_degrees": True, "gripper_scale": "0-100"},
+            "recordingCameraConvention": self.camera_convention,
+            "sourceMetadataHashes": [{"path": str(sort_rec), "sha256": sha256(sort_rec.read_bytes()).hexdigest()}],
+            "episodeMap": [{"root": str(self.raw), "split": "train", "originalEpisode": i, "exportedEpisode": i} for i in range(96)],
+        })
+
+        with patch("preparation_common.check_handover_membership", return_value=None):
+            # 1) SmolVLA accepts 96-episode snack-sorting-v1 formal run
+            from lerobot.configs import PreTrainedConfig
+            from lerobot.policies.smolvla.configuration_smolvla import SmolVLAConfig
+            smol_base = self.home / "smol_base"
+            smol_base.mkdir()
+            dump(smol_base / "config.json", draccus.encode(SmolVLAConfig(device="cpu"), PreTrainedConfig))
+            (smol_base / "model.safetensors").write_bytes(b"synthetic")
+            smol_cfg = prepare_smolvla.prepare(
+                smol_base, "local/sort_train", sort_root, self.home / "smol_out", 40000, 32,
+                recording_config=sort_rec, save_freq=4000,
+            )
+            self.assertEqual(smol_cfg["steps"], 40000)
+            self.assertEqual(smol_cfg["save_freq"], 4000)
+            with self.assertRaisesRegex(ValueError, "save_freq must be positive"):
+                prepare_smolvla.prepare(
+                    smol_base, "local/sort_train", sort_root, self.home / "smol_bad", 40000, 32,
+                    recording_config=sort_rec, save_freq=0,
+                )
+
+            # 2) pi05 accepts snack-sorting-v1, safe save_freq (steps // 10), and explicit expert/vision flags
+            self.pi05()
+            pi_cfg = prepare_policy.prepare(
+                "pi05", self.base, self.revision, "local/sort_train", sort_root, self.home / "pi_out", sort_rec,
+                steps=30000, batch=32, device="cpu", train_expert_only=True, freeze_vision_encoder=True,
+            )
+            self.assertEqual(pi_cfg["save_freq"], 3000)
+            self.assertTrue(pi_cfg["policy"]["train_expert_only"])
+            self.assertTrue(pi_cfg["policy"]["freeze_vision_encoder"])
+            self.assertEqual(pi_cfg["policy"]["scheduler_decay_steps"], 30000)
+
+            # 3) GR00T accepts snack-sorting-v1, writes tune_vlln=True & use_flash_attention=False, rejects pi05-only flags
+            groot_base = self.home / "groot_base"
+            groot_base.mkdir()
+            (groot_base / "model.safetensors").write_bytes(b"synthetic")
+            dump(groot_base / "config.json", {"model_type": "gr00t_n1_7"})
+            for filename in ("processor_config.json", "statistics.json"):
+                dump(groot_base / filename, {})
+            groot_cfg = prepare_policy.prepare(
+                "groot", groot_base, self.revision, "local/sort_train", sort_root, self.home / "groot_out", sort_rec,
+                steps=25000, batch=64, device="cpu",
+            )
+            self.assertEqual(groot_cfg["save_freq"], 2500)
+            self.assertTrue(groot_cfg["policy"]["tune_vlln"])
+            self.assertFalse(groot_cfg["policy"]["use_flash_attention"])
+            self.assertEqual(groot_cfg["policy"]["max_steps"], 25000)
+            with self.assertRaisesRegex(ValueError, "pi05 only"):
+                prepare_policy.prepare(
+                    "groot", groot_base, self.revision, "local/sort_train", sort_root, self.home / "groot_bad", sort_rec,
+                    device="cpu", train_expert_only=True,
+                )
+
+        # 4) train.py preflight + V2 hook install/restore round-trip
+        receipt = train_mod.preflight_training_config(pi_cfg)
+        self.assertEqual(receipt["protocol"], "snack-sorting-v1")
+        self.assertEqual(receipt["total_tasks"], 3)
+        from lerobot.scripts import lerobot_train as lt
+        orig_make_policy = lt.make_policy
+        hook_state, passthrough = train_mod.install_v2_policy_hooks("pi05", ["--pi05-attn=eager", "--config_path=foo.json"])
+        self.assertEqual(passthrough, ["--config_path=foo.json"])
+        self.assertNotEqual(lt.make_policy, orig_make_policy)
+        train_mod.restore_v2_policy_hooks(hook_state)
+        self.assertEqual(lt.make_policy, orig_make_policy)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

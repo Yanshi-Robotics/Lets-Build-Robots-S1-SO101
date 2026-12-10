@@ -120,7 +120,15 @@ def _iter_video_frames(mp4: Path, frame_stride: int):
         cap.release()
 
 
-def _audit_videos(root: Path, frame_stride: int, max_overexposed_pct: float, *, use_work_roi: bool = False) -> dict:
+def _audit_videos(
+    root: Path,
+    frame_stride: int,
+    max_overexposed_pct: float,
+    *,
+    use_work_roi: bool = False,
+    camera_keys: tuple[str, ...] | None = None,
+    expected_resolution: tuple[int, int] | None = (640, 480),
+) -> dict:
     videos_dir = root / "videos"
     if not videos_dir.is_dir():
         return {"status": "SKIP", "reason": "No videos/ directory (image-less synthetic or parquet-only dataset)", "cameras": {}}
@@ -135,9 +143,17 @@ def _audit_videos(root: Path, frame_stride: int, max_overexposed_pct: float, *, 
     if not has_decoder:
         return {"status": "WARN", "reason": "Neither PyAV (av) nor OpenCV (cv2) installed; cannot decode MP4 frames", "cameras": {}}
 
+    cams_to_scan = (
+        tuple(camera_keys)
+        if camera_keys is not None
+        else ("observation.images.top", "observation.images.wrist")
+    )
+    if not cams_to_scan:
+        return {"status": "SKIP", "reason": "No video camera keys declared", "cameras": {}}
+
     cameras: dict[str, dict] = {}
     overall = "PASS"
-    for cam in ("observation.images.top", "observation.images.wrist"):
+    for cam in cams_to_scan:
         cam_dir = videos_dir / cam
         mp4s = sorted(cam_dir.rglob("*.mp4")) if cam_dir.is_dir() else []
         if not mp4s:
@@ -159,11 +175,11 @@ def _audit_videos(root: Path, frame_stride: int, max_overexposed_pct: float, *, 
                 over_pcts.append(float((gray >= 245.0).mean() * 100.0))
                 # Dual-sorting top cam work-zone ROI: y in [0.06, 0.52] (green mat + 3 boxes),
                 # logging the lower basket rim glare zone y in [0.52, 0.94] separately as advisory.
-                y0, y1 = int(h * 0.06), int(h * (0.52 if cam.endswith(".top") else 0.94))
+                y0, y1 = int(h * 0.06), int(h * (0.52 if (use_work_roi and cam.endswith(".top")) else 0.94))
                 x0, x1 = int(w * 0.06), int(w * 0.94)
                 roi = gray[y0:y1, x0:x1]
                 roi_over_pcts.append(float((roi >= 245.0).mean() * 100.0))
-                if cam.endswith(".top"):
+                if use_work_roi and cam.endswith(".top"):
                     basket_roi = gray[int(h * 0.52):int(h * 0.94), x0:x1]
                     basket_zone_pcts.append(float((basket_roi >= 245.0).mean() * 100.0))
                 bm = np.ones((h, w), dtype=bool)
@@ -181,7 +197,7 @@ def _audit_videos(root: Path, frame_stride: int, max_overexposed_pct: float, *, 
         roi_p95_over = float(np.percentile(roi_over_pcts, 95))
         border_mean_bright = float(np.mean(border_bright_pcts))
         max_jump = float(np.max(np.abs(np.diff(frame_means)))) if len(frame_means) > 1 else 0.0
-        bad_res = resolutions != {(640, 480)}
+        bad_res = (resolutions != {expected_resolution}) if expected_resolution is not None else (len(resolutions) != 1)
         cam_status = "PASS"
         check_mean = roi_mean_over if (use_work_roi and cam.endswith(".top")) else mean_over
         check_p95 = roi_p95_over if (use_work_roi and cam.endswith(".top")) else p95_over
@@ -214,13 +230,19 @@ def _audit_videos(root: Path, frame_stride: int, max_overexposed_pct: float, *, 
     return {"status": overall, "threshold_pct": max_overexposed_pct, "roi_mode": use_work_roi, "cameras": cameras}
 
 
-def _steepest_grasp_wrist_roll(st: np.ndarray, active_mask: np.ndarray) -> float | None:
+def _steepest_grasp_wrist_roll(
+    st: np.ndarray,
+    active_mask: np.ndarray,
+    *,
+    wrist_idx: int = 4,
+    gripper_idx: int = 5,
+) -> float | None:
     """Estimate episode wrist_roll (deg) at the FIRST steepest gripper-closing frame + 5-frame settle."""
     n = len(st)
-    if n == 0:
+    if n == 0 or st.shape[1] <= max(wrist_idx, gripper_idx):
         return None
-    g = st[:, 5]
-    wr = st[:, 4]
+    g = st[:, gripper_idx]
+    wr = st[:, wrist_idx]
     if n >= 8 and float(np.max(g) - np.min(g)) >= 5.0:
         first_active = int(np.argmax(active_mask)) if active_mask.any() else 0
         active_len = max(1, n - first_active)
@@ -399,8 +421,11 @@ def audit_dataset(
     tasks_map = _extract_tasks(meta_dir)
     ep_meta_tasks = _extract_episode_meta_tasks(meta_dir)
 
+    is_generic = protocol == "generic"
     allowed_tasks = (
-        SNACK_BAR_TASKS
+        None
+        if is_generic
+        else SNACK_BAR_TASKS
         if protocol == "snack-bar-v1"
         else DUAL_SORT_TASKS
         if protocol in ("snack-sorting-v1", "dual-snack-sorting-sort-v1")
@@ -416,8 +441,8 @@ def audit_dataset(
         and protocol in ("snack-sorting-v1", "dual-snack-sorting-sort-v1", "dual-snack-sorting-v1")
         and (found_tasks & DUAL_ABLATION_TASKS)
     )
-    effective_allowed = (allowed_tasks | DUAL_ABLATION_TASKS) if ablation_used else allowed_tasks
-    unknown_tasks = sorted(found_tasks - effective_allowed)
+    effective_allowed = None if allowed_tasks is None else ((allowed_tasks | DUAL_ABLATION_TASKS) if ablation_used else allowed_tasks)
+    unknown_tasks = [] if effective_allowed is None else sorted(found_tasks - effective_allowed)
 
     features = info.get("features", {})
     state_names = features.get("observation.state", {}).get("names", [])
@@ -429,23 +454,30 @@ def audit_dataset(
 
     if codebase_version != "v3.0":
         schema_issues.append(f"Expected codebase_version='v3.0', found {codebase_version!r}")
-    if fps != 30:
-        schema_issues.append(f"Expected fps=30, found {fps}")
-    if state_names != EXPECTED_JOINTS:
-        schema_issues.append(f"observation.state names mismatch: {state_names}")
-    if action_names != EXPECTED_JOINTS:
-        schema_issues.append(f"action names mismatch: {action_names}")
+    if is_generic:
+        if not isinstance(fps, (int, float)) or fps <= 0:
+            schema_issues.append(f"Expected positive fps, found {fps!r}")
+        if "observation.state" not in features or "action" not in features:
+            schema_issues.append("Missing required observation.state or action feature metadata")
+    else:
+        if fps != 30:
+            schema_issues.append(f"Expected fps=30, found {fps}")
+        if state_names != EXPECTED_JOINTS:
+            schema_issues.append(f"observation.state names mismatch: {state_names}")
+        if action_names != EXPECTED_JOINTS:
+            schema_issues.append(f"action names mismatch: {action_names}")
     if info.get("total_tasks") != len(tasks_map):
         schema_issues.append(f"info.total_tasks ({info.get('total_tasks')}) != tasks.parquet count ({len(tasks_map)})")
     if sorted(tasks_map.keys()) != list(range(len(tasks_map))):
         schema_issues.append(f"Non-contiguous task_index keys in meta/tasks.parquet: {sorted(tasks_map.keys())}")
     if unknown_tasks:
         schema_issues.append(f"Tasks outside {protocol}: {unknown_tasks}")
-    for cam in ("observation.images.top", "observation.images.wrist"):
-        if cam in features:
-            shape = features[cam].get("shape")
-            if shape not in ([480, 640, 3], [3, 480, 640]):
-                schema_issues.append(f"{cam} shape {shape} is not 640x480 RGB")
+    if not is_generic:
+        for cam in ("observation.images.top", "observation.images.wrist"):
+            if cam in features:
+                shape = features[cam].get("shape")
+                if shape not in ([480, 640, 3], [3, 480, 640]):
+                    schema_issues.append(f"{cam} shape {shape} is not 640x480 RGB")
 
     # Read all parquet shards
     data_files = sorted((root / "data").rglob("*.parquet"))
@@ -539,6 +571,13 @@ def audit_dataset(
     all_state_rows: list[np.ndarray] = []
     all_action_rows: list[np.ndarray] = []
 
+    has_wrist_pair = (
+        (not is_generic)
+        or (isinstance(state_names, list) and "wrist_roll.pos" in state_names and "gripper.pos" in state_names)
+    )
+    wrist_idx = state_names.index("wrist_roll.pos") if (is_generic and has_wrist_pair) else 4
+    gripper_idx = state_names.index("gripper.pos") if (is_generic and has_wrist_pair) else 5
+
     for ep in sorted(ep_states):
         st = np.vstack(ep_states[ep])
         ac = np.vstack(ep_actions[ep])
@@ -551,11 +590,12 @@ def audit_dataset(
         task_counts[task_text] += 1
         task_frames[task_text] += n
 
-        rest_ref = st[0, :5]
-        dist_from_rest = np.max(np.abs(st[:, :5] - rest_ref), axis=1)
+        arm_width = min(5, st.shape[1]) if not is_generic else (st.shape[1] - 1 if st.shape[1] > 1 else st.shape[1])
+        rest_ref = st[0, :arm_width]
+        dist_from_rest = np.max(np.abs(st[:, :arm_width] - rest_ref), axis=1)
         deltas = np.zeros(n, dtype=np.float64)
         if n > 1:
-            deltas[1:] = np.max(np.abs(np.diff(st[:, :5], axis=0)), axis=1)
+            deltas[1:] = np.max(np.abs(np.diff(st[:, :arm_width], axis=0)), axis=1)
         is_rest = (dist_from_rest <= rest_pose_radius_deg) & (deltas <= rest_vel_threshold_deg)
         rest_cnt = int(is_rest.sum())
         total_rest_frames += rest_cnt
@@ -564,14 +604,18 @@ def audit_dataset(
         per_ep_lead_in_idle.append(first_active)
 
         active_mask = ~is_rest
-        ep_wr = _steepest_grasp_wrist_roll(st, active_mask)
-        if ep_wr is not None:
-            task_grasp_wrist_rolls.setdefault(task_text, []).append((ep, ep_wr))
+        if has_wrist_pair:
+            ep_wr = _steepest_grasp_wrist_roll(st, active_mask, wrist_idx=wrist_idx, gripper_idx=gripper_idx)
+            if ep_wr is not None:
+                task_grasp_wrist_rolls.setdefault(task_text, []).append((ep, ep_wr))
         if active_mask.any():
             active_st = st[active_mask]
-            active_shoulder_pan.extend(active_st[:, 0].tolist())
-            active_shoulder_lift.extend(active_st[:, 1].tolist())
-            active_elbow_flex.extend(active_st[:, 2].tolist())
+            if active_st.shape[1] >= 1:
+                active_shoulder_pan.extend(active_st[:, 0].tolist())
+            if active_st.shape[1] >= 2:
+                active_shoulder_lift.extend(active_st[:, 1].tolist())
+            if active_st.shape[1] >= 3:
+                active_elbow_flex.extend(active_st[:, 2].tolist())
 
     rest_pct = (total_rest_frames / max(total_frames, 1)) * 100.0
     rest_gate = {
@@ -606,52 +650,67 @@ def audit_dataset(
     per_task_wr: dict[str, dict] = {}
     worst_span = -1.0
     worst_metrics = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-    wr_status = "PASS" if task_grasp_wrist_rolls else "WARN"
-    for task_text, pairs in sorted(task_grasp_wrist_rolls.items()):
-        vals = np.asarray([v for _, v in pairs], dtype=np.float64)
-        p05, p10, p50, p90, p95 = [float(np.percentile(vals, q)) for q in (5, 10, 50, 90, 95)]
-        span_90 = p95 - p05
-        outliers = [ep for ep, v in pairs if abs(v - p50) > 60.0]
-        t_status = "FAIL" if span_90 > wr_fail_span else "WARN" if span_90 > max_wrist_roll_span_deg else "PASS"
-        if t_status == "FAIL":
-            wr_status = "FAIL"
-        elif t_status == "WARN" and wr_status == "PASS":
-            wr_status = "WARN"
-        per_task_wr[task_text] = {
-            "status": t_status,
-            "episodes": len(pairs),
+    if is_generic and not has_wrist_pair:
+        wrist_roll_gate = {
+            "status": "SKIP",
+            "reason": "Generic protocol: dataset does not declare wrist_roll.pos and gripper.pos columns",
+            "detector": "per_task_first_grasp_steepest_close",
+            "per_task": {},
+        }
+    else:
+        wr_status = "PASS" if task_grasp_wrist_rolls else "WARN"
+        for task_text, pairs in sorted(task_grasp_wrist_rolls.items()):
+            vals = np.asarray([v for _, v in pairs], dtype=np.float64)
+            p05, p10, p50, p90, p95 = [float(np.percentile(vals, q)) for q in (5, 10, 50, 90, 95)]
+            span_90 = p95 - p05
+            outliers = [ep for ep, v in pairs if abs(v - p50) > 60.0]
+            t_status = "FAIL" if span_90 > wr_fail_span else "WARN" if span_90 > max_wrist_roll_span_deg else "PASS"
+            if t_status == "FAIL":
+                wr_status = "FAIL"
+            elif t_status == "WARN" and wr_status == "PASS":
+                wr_status = "WARN"
+            per_task_wr[task_text] = {
+                "status": t_status,
+                "episodes": len(pairs),
+                "p05_deg": round(p05, 2),
+                "p50_deg": round(p50, 2),
+                "p95_deg": round(p95, 2),
+                "p05_to_p95_span_deg": round(span_90, 2),
+                "p10_to_p90_span_deg": round(p90 - p10, 2),
+                "outlier_episodes_gt60deg_from_median": outliers,
+            }
+            if span_90 > worst_span:
+                worst_span = span_90
+                worst_metrics = (p05, p50, p95, span_90, p10, p90)
+
+        p05, p50, p95, span_90, p10, p90 = worst_metrics
+        wrist_roll_gate = {
+            "status": wr_status,
+            "detector": "per_task_first_grasp_steepest_close",
+            "warn_threshold_span_deg": max_wrist_roll_span_deg,
+            "fail_threshold_span_deg": wr_fail_span,
+            "threshold_span_deg": max_wrist_roll_span_deg,
             "p05_deg": round(p05, 2),
             "p50_deg": round(p50, 2),
             "p95_deg": round(p95, 2),
             "p05_to_p95_span_deg": round(span_90, 2),
             "p10_to_p90_span_deg": round(p90 - p10, 2),
-            "outlier_episodes_gt60deg_from_median": outliers,
+            "per_task": per_task_wr,
         }
-        if span_90 > worst_span:
-            worst_span = span_90
-            worst_metrics = (p05, p50, p95, span_90, p10, p90)
-
-    p05, p50, p95, span_90, p10, p90 = worst_metrics
-    wrist_roll_gate = {
-        "status": wr_status,
-        "detector": "per_task_first_grasp_steepest_close",
-        "warn_threshold_span_deg": max_wrist_roll_span_deg,
-        "fail_threshold_span_deg": wr_fail_span,
-        "threshold_span_deg": max_wrist_roll_span_deg,
-        "p05_deg": round(p05, 2),
-        "p50_deg": round(p50, 2),
-        "p95_deg": round(p95, 2),
-        "p05_to_p95_span_deg": round(span_90, 2),
-        "p10_to_p90_span_deg": round(p90 - p10, 2),
-        "per_task": per_task_wr,
-    }
 
     # Gate 1: Video overexposure (dual-sorting uses top work-zone ROI y in [0.06, 0.52])
+    generic_cams = (
+        tuple(sorted(k for k, v in features.items() if v.get("dtype") == "video"))
+        if is_generic
+        else None
+    )
     video_gate = _audit_videos(
         root,
         frame_stride=frame_stride,
         max_overexposed_pct=max_overexposed_pct,
         use_work_roi=protocol in ("snack-sorting-v1", "dual-snack-sorting-v1", "dual-snack-sorting-sort-v1"),
+        camera_keys=generic_cams,
+        expected_resolution=None if is_generic else (640, 480),
     )
 
     # Gate 5: Coverage & task balance (real PASS/WARN/FAIL logic)
@@ -784,8 +843,9 @@ def main() -> None:
     parser.add_argument("--root", type=Path, required=True, help="Local LeRobot v3.0 dataset root")
     parser.add_argument(
         "--protocol",
-        choices=["snack-sorting-v1", "dual-snack-sorting-v1", "dual-snack-sorting-sort-v1", "snack-bar-v1", "handover-v3", "any"],
+        choices=["snack-sorting-v1", "dual-snack-sorting-v1", "dual-snack-sorting-sort-v1", "snack-bar-v1", "handover-v3", "any", "generic"],
         default="snack-sorting-v1",
+        help="Dataset audit protocol ('generic' runs robot-agnostic & task-agnostic L1/L2/L4/L5 checks)",
     )
     parser.add_argument("--frame-stride", type=int, default=15, help="Sample every Nth video frame for overexposure check")
     parser.add_argument("--max-overexposed-pct", type=float, default=3.0)
