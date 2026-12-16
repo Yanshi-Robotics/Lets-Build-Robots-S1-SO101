@@ -37,7 +37,7 @@ V1 基线 [so101-smolvla-snack-sorting-v1](https://huggingface.co/yanshi-robotic
 lerobot-rollout --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=so101_follower --policy.path=yanshi-robotics/so101-smolvla-snack-sorting-v2 --policy.device=cuda --task="Put the brown macadamia snack into the left box." --duration_s=25
 ```
 
-EP20–EP24 四套 Colab 模板（`SmolVLA`、`π₀.₅`、`GR00T N1.7` 与 V2 80 GB 三模型串行基准）见 [notebooks/README.md](../../../notebooks/README.md)（含一键 Open in Colab 徽章）。
+EP20–EP21 与 EP23 四套 Colab 模板（`SmolVLA`、`π₀.₅`、`GR00T N1.7` 与 V2 80 GB 三模型串行基准）见 [notebooks/README.md](../../../notebooks/README.md)（含一键 Open in Colab 徽章）。
 
 ---
 

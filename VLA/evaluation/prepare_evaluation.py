@@ -1,4 +1,4 @@
-"""Freeze EP21/EP23 evaluation plans or EP26 synchronous action-chunk contrasts.
+"""Freeze EP21/EP22 evaluation plans or synchronous action-chunk contrasts.
 
 This tool never loads a policy, communicates with hardware, or fills in outcomes.
 """
