@@ -37,7 +37,7 @@ The V1 baseline [so101-smolvla-snack-sorting-v1](https://huggingface.co/yanshi-r
 lerobot-rollout --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=so101_follower --policy.path=yanshi-robotics/so101-smolvla-snack-sorting-v2 --policy.device=cuda --task="Put the brown macadamia snack into the left box." --duration_s=25
 ```
 
-Cloud training templates for EP20–EP24 (`SmolVLA`, `π₀.₅`, `GR00T N1.7`, and the V2 serial 80 GB benchmark) live in [notebooks/README.md](notebooks/README.md) with one-click Open-in-Colab badges.
+Cloud training templates for EP20–EP21 and EP23 (`SmolVLA`, `π₀.₅`, `GR00T N1.7`, and the V2 serial 80 GB benchmark) live in [notebooks/README.md](notebooks/README.md) with one-click Open-in-Colab badges.
 
 ---
 

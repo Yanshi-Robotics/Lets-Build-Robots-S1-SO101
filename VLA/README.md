@@ -6,9 +6,9 @@ Start at the [course repository README](../README.md). Run collection, native tr
 |---|---|
 | EP18–19 | [Recording, dataset membership & offline curation](collection/README.md) |
 | EP20 | [Policy configuration & V2 80 GB training](training/README.md) and [Colab notebooks](../notebooks/README.md) |
-| EP21 | [V2 schema v3 offline evaluation & fixed rollout plans](evaluation/README.md) |
-| EP22–24 | Three-family architecture synthesis (`SmolVLA` · `π₀.₅` · `GR00T N1.7`, benchmark below) |
-| EP25+ | [System 2 / System 1 / System 0 zero-drop safe rollout](rollout/README.md), [G0.5](adapters/g05/README.md), [MolmoAct2](adapters/molmoact2/README.md) |
+| EP21 | [V2 schema v3 offline evaluation & fixed rollout plans](evaluation/README.md) + [System 2 / System 1 / System 0 zero-drop safe rollout](rollout/README.md) |
+| EP22 | Native full-duplex voice avatar & async sorting factory (`alice-sorting-factory v3.0.0`, standalone repo; optional local 4B VLM fine-tuning note in Open Knowledge) |
+| EP23 | VLA & WAM history, flow-matching core & three-family synthesis (`SmolVLA` · `π₀.₅` · `GR00T N1.7`, benchmark below), plus adapters [G0.5](adapters/g05/README.md) & [MolmoAct2](adapters/molmoact2/README.md) |
 
 The [historical C0/C1 experiment](recovery/README.md) preserves the earlier recovery study. Local model weights, episode data, camera settings, and calibration are stored outside Git.
 
