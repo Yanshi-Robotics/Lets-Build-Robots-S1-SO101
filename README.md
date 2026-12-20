@@ -17,7 +17,7 @@ Open-source course programs, Colab VLA training templates, and safe closed-loop 
 
 Season 1 starts with assembling two SO-101 arms and progresses through teleoperation, kinematics, ACT imitation learning, and language-conditioned VLA snack sorting (`SmolVLA`, `π₀.₅`, `GR00T N1.7`). Each lesson at the [Yanshi Robotics Learning Center](https://www.yanshirobotics.com/learn/lets-build-robots/season-1) maps directly to paths in this unified repository; downstream task-specific applications (such as `alice-sorting-factory` and future serving apps) live in separate standalone repositories.
 
-Maintained by [Jeff Liu](https://github.com/jeffliulab) in close collaboration with **Antigravity (Google DeepMind)** (VLA curation diagnostics, counterfactual language validation, Colab benchmark pipeline, and System 2/1/0 safe-retract architecture), alongside contributions from [Claude Code](https://github.com/claude) and [OpenAI Codex](https://github.com/codex). Jeff performed all physical SO-101 hardware validation.
+Maintained by [Jeff Liu](https://github.com/jeffliulab) in close collaboration with **Antigravity (Google DeepMind)** (VLA curation diagnostics, counterfactual language validation, Colab benchmark pipeline, and System 2/1/0 safe-retract architecture), alongside contributions from [OpenAI Codex](https://github.com/codex). Jeff performed all physical SO-101 hardware validation.
 
 ---
 
