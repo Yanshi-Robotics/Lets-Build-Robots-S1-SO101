@@ -829,6 +829,95 @@ class CameraCheckTests(unittest.TestCase):
         self.assertEqual(sensor, (1280, 720))
         self.assertEqual(cameras.size_for(*sensor, 90), (720, 1280))
 
+    def test_shared_sizes_accepts_integer_indices_off_linux(self):
+        """Windows and macOS survey_by_index returns integer handles; shared_sizes must not call Path(0)."""
+        indexed = [{"path": 0}, {"path": 1}, {"path": 2}]
+        with patch.object(cameras, "IS_LINUX", False):
+            self.assertEqual(cameras.shared_sizes(indexed), [])
+        with patch.object(cameras, "IS_LINUX", True):
+            self.assertEqual(cameras.shared_sizes(indexed), [])
+
+    def test_integer_camera_indices_survive_load_preview_and_resave(self):
+        """Loading cameras.json on Windows/macOS must keep integer indices as ints through preview and Save."""
+        with tempfile.TemporaryDirectory() as directory:
+            target = self.write_config(directory, {
+                "top": {"type": "opencv", "index_or_path": 0, "width": 640, "height": 480,
+                        "fps": 30, "fourcc": "MJPG", "rotation": 0},
+                "wrist": {"type": "opencv", "index_or_path": 2, "width": 640, "height": 480,
+                          "fps": 30, "fourcc": "MJPG", "rotation": 180},
+            })
+            reloaded = cameras.load_cameras_file(target)
+            self.assertIs(type(reloaded["top"]["path"]), int)
+            self.assertIs(type(reloaded["wrist"]["path"]), int)
+            self.assertEqual((reloaded["top"]["path"], reloaded["wrist"]["path"]), (0, 2))
+            streams = [SimpleNamespace(rotation=camera["rotation"],
+                                       camera={"path": camera["path"], "card": name, "role": name})
+                       for name, camera in reloaded.items()]
+            state = cameras.PreviewState(streams, save_path=target)
+            state.save()
+            saved = json.loads(target.read_text(encoding="utf-8"))
+        self.assertIs(type(saved["top"]["index_or_path"]), int)
+        self.assertIs(type(saved["wrist"]["index_or_path"]), int)
+        self.assertEqual((saved["top"]["index_or_path"], saved["wrist"]["index_or_path"]), (0, 2))
+
+    def test_open_for_preview_passes_integer_handles_even_from_numeric_strings(self):
+        opened = []
+
+        class FakeCapture:
+            def isOpened(self):
+                return True
+
+            def set(self, *_args):
+                return True
+
+        fake_cv2 = SimpleNamespace(
+            CAP_V4L2=200, CAP_AVFOUNDATION=1200, CAP_MSMF=1400, CAP_DSHOW=700, CAP_ANY=0,
+            CAP_PROP_FRAME_WIDTH=3, CAP_PROP_FRAME_HEIGHT=4, CAP_PROP_FOURCC=6,
+            VideoWriter_fourcc=lambda *chars: 0,
+            VideoCapture=lambda handle, backend: opened.append((handle, type(handle))) or FakeCapture(),
+        )
+        with patch.dict(sys.modules, {"cv2": fake_cv2}):
+            self.assertIsNotNone(cameras.open_for_preview(0))
+            self.assertIsNotNone(cameras.open_for_preview("2"))
+            self.assertIsNotNone(cameras.open_for_preview("/dev/video0"))
+        self.assertEqual(opened, [(0, int), (2, int), ("/dev/video0", str)])
+
+    def test_run_list_on_windows_reaches_preview_with_integer_indices(self):
+        """End-to-end Windows `list` path: survey_by_index -> start_streams -> shared_sizes -> serve_preview."""
+        fake_cameras = [
+            {"node": f"index {i}", "card": f"camera at index {i}", "bus": None, "path": i,
+             "duplicated": False, "reason": "index"}
+            for i in range(3)
+        ]
+        fake_streams = [
+            SimpleNamespace(camera=cam, rotation=0, close=Mock()) for cam in fake_cameras[:2]
+        ]
+        captured = {}
+
+        def fake_serve(state, **_kwargs):
+            captured["state"] = state
+
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "cameras.json"
+            with patch.object(cameras, "IS_LINUX", False), \
+                 patch.object(cameras, "IS_WINDOWS", True), \
+                 patch.object(cameras, "survey_by_index", return_value=(fake_cameras, [])), \
+                 patch.object(cameras, "start_streams", return_value=fake_streams), \
+                 patch.object(cameras, "serve_preview", side_effect=fake_serve):
+                code = cameras.main(["list", "--cameras", str(target)])
+            self.assertEqual(code, 0)
+            state = captured["state"]
+            self.assertEqual(state.sizes, [])
+            state.assign(1, "top")
+            state.assign(2, "wrist")
+            state.save()
+            saved = json.loads(target.read_text(encoding="utf-8"))
+        self.assertEqual((saved["top"]["index_or_path"], saved["wrist"]["index_or_path"]), (0, 1))
+        self.assertIs(type(saved["top"]["index_or_path"]), int)
+        self.assertIs(type(saved["wrist"]["index_or_path"]), int)
+        for stream in fake_streams:
+            stream.close.assert_called_once()
+
 
 class RunWrapperTests(unittest.TestCase):
     """The wrapper that runs a LeRobot command and releases torque afterwards.

@@ -145,11 +145,31 @@ def supported_sizes(node):
     return sorted(set(sizes), key=lambda size: -size[0] * size[1])
 
 
+def camera_handle(path):
+    """Normalise a camera reference to an int index or a string device path.
+
+    Windows and macOS identify cameras by integer index, whereas Linux uses device paths.
+    Preserving ints across load -> preview -> save keeps cv2.VideoCapture from treating
+    "0" as a filename and keeps cameras.json valid for LeRobot's OpenCVCameraConfig.
+    """
+    if isinstance(path, bool):
+        raise RuntimeError(f"Camera index_or_path cannot be a boolean ({path!r}).")
+    if isinstance(path, int):
+        return path
+    text = str(path)
+    return int(text) if text.isascii() and text.isdigit() else text
+
+
 def shared_sizes(cameras):
     """Sizes every one of these cameras offers. Recording needs one size for all of them."""
+    if not IS_LINUX:
+        return []
     common = None
     for camera in cameras:
-        offered = set(supported_sizes(Path(camera["path"]).resolve()))
+        handle = camera_handle(camera["path"])
+        if isinstance(handle, int):
+            return []
+        offered = set(supported_sizes(Path(handle).resolve()))
         common = offered if common is None else common & offered
     return sorted(common or [], key=lambda size: -size[0] * size[1])
 
@@ -329,7 +349,7 @@ def open_for_preview(path, *, width=None, height=None):
     """A camera opened at the given capture size, or None when something else holds it."""
     import cv2
 
-    handle = path if isinstance(path, int) else str(path)
+    handle = camera_handle(path)
     for backend in capture_backends(cv2):
         capture = cv2.VideoCapture(handle, backend)
         if not capture.isOpened():
@@ -590,9 +610,9 @@ class PreviewState:
             width, height = size_for(*self.sensor, stream.rotation)
             # An index stays a number: LeRobot's OpenCVCamera takes either, and "0" as a
             # string would be read back as a path that does not exist.
-            handle = stream.camera["path"]
+            handle = camera_handle(stream.camera["path"])
             entries[name] = {"type": "opencv",
-                             "index_or_path": handle if isinstance(handle, int) else str(handle),
+                             "index_or_path": handle,
                              "width": width, "height": height, "fps": self.fps,
                              "fourcc": self.fourcc, "rotation": stream.rotation}
         return entries
@@ -834,8 +854,9 @@ def open_camera(path, *, width, height, fps, fourcc, rotation):
     """
     from lerobot.cameras.configs import Cv2Rotation
     from lerobot.cameras.opencv import OpenCVCamera, OpenCVCameraConfig
+    handle = camera_handle(path)
     config = OpenCVCameraConfig(
-        index_or_path=int(path) if str(path).isdigit() else Path(path),
+        index_or_path=handle if isinstance(handle, int) else Path(handle),
         width=width, height=height, fps=fps, fourcc=fourcc, rotation=Cv2Rotation(rotation),
     )
     camera = OpenCVCamera(config)
@@ -890,7 +911,7 @@ def load_cameras_file(path):
         if rotation not in ROTATIONS:
             raise RuntimeError(f"{name} has rotation {rotation!r}; LeRobot accepts {list(ROTATIONS)}.")
         cameras[name] = {
-            "path": str(entry["index_or_path"]),
+            "path": camera_handle(entry["index_or_path"]),
             "width": entry.get("width"), "height": entry.get("height"),
             "fps": entry.get("fps"), "fourcc": entry.get("fourcc"),
             "rotation": rotation,
@@ -917,7 +938,7 @@ def verdict(cameras, results, buses):
     # same handle written twice. ⛔ Keyed on the platform, not on "the bus came back None":
     # on Linux a None means the path does not exist, and that has to stay CANNOT TELL.
     if not IS_LINUX:
-        handles = [cameras[name]["path"] for name in COURSE_CAMERA_NAMES]
+        handles = [camera_handle(cameras[name]["path"]) for name in COURSE_CAMERA_NAMES]
         if handles[0] == handles[1]:
             return "SAME CAMERA", f"both entries name the same camera ({handles[0]})"
     unread = [name for name in COURSE_CAMERA_NAMES if name not in results]
@@ -1025,7 +1046,10 @@ def bus_of(path):
     """
     if not IS_LINUX:
         return None
-    node = Path(path)
+    handle = camera_handle(path)
+    if isinstance(handle, int):
+        return None
+    node = Path(handle)
     if not node.exists():
         return None
     capability = query_capability(node.resolve())
